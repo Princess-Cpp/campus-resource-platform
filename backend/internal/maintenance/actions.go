@@ -17,7 +17,7 @@ import (
 
 func canAct(o domain.Order, a domain.Actor, action string) bool {
 	switch action {
-	case "ASSIGN":
+	case "ASSIGN", "CONFIRM_URGENCY", "DOWNGRADE_URGENCY":
 		return a.Can("workorder.dispatch") && a.InArea(o.Area)
 	case "ACCEPT_ASSIGNMENT", "START", "FINISH":
 		return a.Can("workorder.repair") && a.ID == o.AssigneeID && a.InArea(o.Area)
@@ -44,8 +44,14 @@ func (s *Service) allowedActions(o domain.Order, a domain.Actor) []string {
 		}
 		return out
 	}
-	if canAct(o, a, "ASSIGN") && (o.State == domain.Reported || o.State == domain.Assigned || o.State == domain.InProgress) {
-		out = append(out, "ASSIGN")
+	if canAct(o, a, "ASSIGN") {
+		pendingReview := o.NeedsUrgencyReview()
+		if pendingReview {
+			out = append(out, "CONFIRM_URGENCY", "DOWNGRADE_URGENCY")
+		}
+		if (o.State == domain.Reported && !pendingReview) || o.State == domain.Assigned || o.State == domain.InProgress {
+			out = append(out, "ASSIGN")
+		}
 	}
 	if canAct(o, a, "ACCEPT_ASSIGNMENT") && (o.State == domain.Assigned || o.State == domain.InProgress) && o.AcceptedAt.IsZero() {
 		out = append(out, "ACCEPT_ASSIGNMENT")
@@ -100,7 +106,7 @@ func (s *Service) Act(ctx context.Context, a domain.Actor, id string, q ActionIn
 	if !a.Enabled || a.ID == "" {
 		return Order{}, fault("UNAUTHENTICATED", 401)
 	}
-	if !slices.Contains([]string{"ASSIGN", "ACCEPT_ASSIGNMENT", "CANCEL", "START", "FINISH", "REJECT_ACCEPTANCE", "APPROVE_ACCEPTANCE", "RETRY_RESOURCE", "EVALUATE"}, q.Action) || q.ExpectedVersion < 1 || len(id) == 0 || len(id) > 64 || !keyPattern.MatchString(key) || len(q.AssigneeID) > 64 || (q.Action == "ASSIGN" && q.AssigneeID == "") || (q.Action != "ASSIGN" && q.AssigneeID != "") {
+	if !slices.Contains([]string{"CONFIRM_URGENCY", "DOWNGRADE_URGENCY", "ASSIGN", "ACCEPT_ASSIGNMENT", "CANCEL", "START", "FINISH", "REJECT_ACCEPTANCE", "APPROVE_ACCEPTANCE", "RETRY_RESOURCE", "EVALUATE"}, q.Action) || q.ExpectedVersion < 1 || len(id) == 0 || len(id) > 64 || !keyPattern.MatchString(key) || len(q.AssigneeID) > 64 || (q.Action == "ASSIGN" && q.AssigneeID == "") || (q.Action != "ASSIGN" && q.AssigneeID != "") {
 		return Order{}, fault("INVALID_INPUT", 400)
 	}
 	if (q.Action == "EVALUATE" && q.Score == nil) || (q.Action != "EVALUATE" && q.Score != nil) {

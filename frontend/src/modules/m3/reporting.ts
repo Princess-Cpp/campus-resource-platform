@@ -90,3 +90,10 @@ export class ReportSubmission {
     return this.inFlight
   }
 }
+
+export function urgencyLabel(order: Pick<Order, "severity" | "reviewedSeverity" | "state">): string {
+  if (order.severity !== "URGENT") return "一般"
+  if (order.reviewedSeverity === "URGENT") return "已复核为紧急"
+  if (order.reviewedSeverity === "NORMAL") return "已复核为一般"
+  return order.state === "COMPLETED" || order.state === "CANCELLED" ? "上报紧急（未复核）" : "紧急（待复核）"
+}
