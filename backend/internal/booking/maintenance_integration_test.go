@@ -3,6 +3,7 @@ package booking_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/dev"
@@ -65,3 +66,40 @@ func TestMaintenanceRejectsRetiredAndMissingRooms(t *testing.T) {
 		t.Fatalf("missing room: err=%v", err)
 	}
 }
+
+func TestReleasingOneMaintenanceSourceKeepsOtherSource(t *testing.T) {
+	h := setupHide(t)
+	actor := booking.Actor{Service: "M3"}
+	start := h.now.Add(10 * time.Hour)
+	student := booking.Actor{ID: "student-1", Department: "CS", Role: "student"}
+	available, err := h.s.Search(context.Background(), student, start, start.Add(time.Hour), "", false)
+	if err != nil || len(available) == 0 {
+		t.Fatalf("room should be available before maintenance: seats=%v err=%v", available, err)
+	}
+	for _, id := range []string{"workorder-a", "workorder-b"} {
+		op := booking.Operation{OperationID: id + "-block", Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3", SourceBusinessID: id, SourceVersion: 1, RoomID: "room-101"}
+		receipt, err := h.s.Operate(context.Background(), actor, op, op.OperationID, "test")
+		if err != nil || receipt.OperationStatus != "CONFIRMED" {
+			t.Fatalf("block %s: receipt=%+v err=%v", id, receipt, err)
+		}
+	}
+	release := booking.Operation{OperationID: "workorder-a-release", Action: "RELEASE_SOURCE", SourceModule: "M3", SourceBusinessID: "workorder-a", SourceVersion: 2, RoomID: "room-101"}
+	receipt, err := h.s.Operate(context.Background(), actor, release, release.OperationID, "test")
+	if err != nil || receipt.OperationStatus != "CONFIRMED" {
+		t.Fatalf("release first source: receipt=%+v err=%v", receipt, err)
+	}
+	sources, err := h.s.Sources(context.Background(), actor)
+	if err != nil || len(sources) != 2 || sources[0]["active"] != false || sources[1]["active"] != true {
+		t.Fatalf("other source must remain active: sources=%v err=%v", sources, err)
+	}
+	available, err = h.s.Search(context.Background(), student, start, start.Add(time.Hour), "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, seat := range available {
+		if seat.Room.ID == "room-101" {
+			t.Fatal("room became available while another maintenance source was active")
+		}
+	}
+}
+
