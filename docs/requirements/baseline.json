@@ -613,7 +613,10 @@
         "frontend/src/modules/m3/navigation.test.ts",
         "backend/internal/classroom/maintenance_impacts_test.go",
         "backend/internal/maintenance/repair_integration_test.go",
-        "docs/implementation/m3-review-fixes.md"
+        "docs/implementation/m3-review-fixes.md",
+        "backend/internal/maintenance/dispatch_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/m3-urgency-and-delivery.md"
       ],
       "evidence": [
         "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only).",
@@ -622,7 +625,8 @@
         "2026-10-22：新增报修/本人查询前端及显式示例适配器；M3前端11测试通过，浏览器预览操作和构建通过。无SQL/API/权限接入，真实业务集成not_run；组内schema/公共接口仍待评审。见 docs/local-review/2026-10-22-m3-round1-frontend.md。",
         "2026-10-22后续：基于main@aff197a，后端39顶层+18子测试通过，0失败/跳过，前端17测试及构建通过；归属/幂等破坏测试如期失败并恢复通过。文本创建、当前会话/CSRF/动作权限、目录范围、12路同键并发及结果丢失重试通过；目录和学生权限为显式开发适配器，图片仍postponed。 浏览器实际提交、刷新和筛选通过，人工验收待进行；见 docs/implementation/m3-reporting.md。",
         "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md.",
-        "2026-11-12: user-authorized candidate STARTED impact HTTP/MySQL recovery and explicit room lifecycle tests passed; team review/manual joint acceptance pending; ENDED/ROOM_DISABLED not implemented. See m3-review-fixes.md."
+        "2026-11-12: user-authorized candidate STARTED impact HTTP/MySQL recovery and explicit room lifecycle tests passed; team review/manual joint acceptance pending; ENDED/ROOM_DISABLED not implemented. See m3-review-fixes.md.",
+        "2026-12-01: Dispatcher urgency review preserves the reported value, deadline and workorder state. Real HTTP/MySQL verified permission, idempotency, decision history and first assignment. The packaged browser test verified review across dispatcher/reporter sessions. See docs/implementation/m3-urgency-and-delivery.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -676,7 +680,9 @@
         "docs/implementation/m3-notifications.md",
         "docs/implementation/m3-delivery-candidate.md",
         "docs/implementation/m3-integration-gaps.md",
-        "frontend/src/modules/m3/navigation.test.ts"
+        "frontend/src/modules/m3/navigation.test.ts",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/m3-urgency-and-delivery.md"
       ],
       "evidence": [
         "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only).",
@@ -685,7 +691,8 @@
         "2026-10-22第二轮：基于a994d3f，后端51顶层+18子测试通过，0失败/跳过；前端22测试、构建通过。区域/版本保护的副本破坏验证均失败，恢复通过。真实浏览器完成上报→派单→接单并刷新查询。派单/接单/重派已接SQL/API/页面；正式目录与维修中资源阻塞重派联合验收待完成。 开发映射保持显式，人工验收和组内评审未完成；见 docs/implementation/m3-dispatch.md。",
         "2026-10-22 round 3, base 359f0b7: Go race 67 top-level + 18 subtests passed, zero failures/skips; frontend 26 tests and build passed. Wrong-business receipt and wrong-source release mutations failed as expected; restored 16 repair integration tests passed. In-progress reassignment and historical repair-participant separation verified; shared directory/role acceptance pending. Browser completed a fictional workflow. Manual acceptance and team review pending; local changes only, no commit/push. See docs/implementation/m3-repair-recovery.md.",
         "2026-10-23 round 5: reproduced and repaired current repairer-area revocation in M3 assigned list/detail/actions and inbox link. TestNotificationRevokedAreaAlsoRemovesBusinessAccess passed with actual Cookie/MySQL after failing against old behavior. See docs/implementation/m3-notifications.md; manual acceptance pending.",
-        "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md."
+        "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md.",
+        "2026-12-01: Dispatcher urgency review preserves the reported value, deadline and workorder state. Real HTTP/MySQL verified permission, idempotency, decision history and first assignment. The packaged browser test verified review across dispatcher/reporter sessions. See docs/implementation/m3-urgency-and-delivery.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -1522,12 +1529,16 @@
         "docs/implementation/local-package-validation.md",
         "docs/local-review/2026-10-23-m3-round6-prepublish.md",
         "backend/migrations/resume_test.go",
-        "docs/implementation/m3-review-fixes.md"
+        "docs/implementation/m3-review-fixes.md",
+        "scripts/build.sh",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/m3-urgency-and-delivery.md"
       ],
       "evidence": [
         "2026-10-23 subsequent local packaging verification, base 5137d28: current Vite output embedded into a private backend source copy; macOS/arm64 binary served 5 SPA routes and 7 static assets with matching hashes; unknown API/asset returned 404; anonymous M1/M2/M3 APIs returned 401. Fresh isolated MySQL applied all 10 migration checksums; second startup preserved versions, 4 seed/fictional users and public-registration session. Test-only backup restored to a second new database with all 31 table row counts and EXTENDED checksums matching. Original tracked product files/embed unchanged. No production/public interface change, commit/push, deployment, tag or rollback approval. See docs/implementation/local-package-validation.md. Restored-database application boot, platform release scripts, remote CI and team/manual acceptance remain not_run.",
         "2026-10-23 authorized round-6 delivery: user approved submitting to existing team feat/m3-reporting branch. Prepublish review tightened full DSN matching and nonzero frontend test/skip checks, with 6 checker tests and two failed-as-expected mutations/restored pass. Initial frontend summary-format mismatch was retained as failed; after supporting Node default and TAP summaries, the complete runner passed 91 backend top-level +18 subtests and 30 frontend tests, zero failures/skips, plus vet/build. Application/schema/contract source unchanged; local packaging/empty migration/31-table test-only restore evidence retained with empty-business-table limitation. Team/manual/INT-04 acceptance, production and remote CI not inferred. See docs/local-review/2026-10-23-m3-round6-prepublish.md.",
-        "2026-11-12: review-fix candidate on codex/m3-review-fixes; isolated MySQL/HTTP regression and mutation probes recorded in docs/implementation/m3-review-fixes.md. Team review, browser acceptance and production deployment remain pending."
+        "2026-11-12: review-fix candidate on codex/m3-review-fixes; isolated MySQL/HTTP regression and mutation probes recorded in docs/implementation/m3-review-fixes.md. Team review, browser acceptance and production deployment remain pending.",
+        "2026-12-01: Local delivery build with locked dependencies passed. Chromium loaded the embedded M3 pages. HTTP entry asset bytes match the Vite output. A stale binary failed the same check. See docs/implementation/m3-urgency-and-delivery.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1675,7 +1686,7 @@
       "origin": "integration_or_engineering_refinement",
       "approval_status": "pending_review",
       "implementation_status": "partial_development",
-      "verification_status": "not_run",
+      "verification_status": "local_joint_http_failed_automatic_impact_delivery",
       "implementation_files": [
         "backend/internal/booking/maintenance_impacts.go",
         "backend/internal/classroom/maintenance_impacts.go",
@@ -1687,11 +1698,14 @@
         "docs/implementation/m3-integration-gaps.md",
         "backend/internal/classroom/maintenance_impacts_test.go",
         "backend/internal/maintenance/repair_integration_test.go",
-        "docs/implementation/m3-review-fixes.md"
+        "docs/implementation/m3-review-fixes.md",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/m3-urgency-and-delivery.md"
       ],
       "evidence": [
         "2026-10-23 review closeout, base f647faa: verified M1 rejects maintenance block for inactive rooms and M2 has no maintenance-impact consumer; existing TERMINATE is not an equivalent future-activity contract. Joint cases J-01/J-02 recorded as unresolved/not_run; no cross-module business writes or invented team decisions. See docs/implementation/m3-integration-gaps.md.",
-        "2026-11-12: user-authorized candidate STARTED impact HTTP/MySQL recovery and explicit room lifecycle tests passed; team review/manual joint acceptance pending; ENDED/ROOM_DISABLED not implemented. See m3-review-fixes.md."
+        "2026-11-12: user-authorized candidate STARTED impact HTTP/MySQL recovery and explicit room lifecycle tests passed; team review/manual joint acceptance pending; ENDED/ROOM_DISABLED not implemented. See m3-review-fixes.md.",
+        "2026-12-01: Normal single-process HTTP/MySQL test failed. M1 cancelled the existing seat reservation for MAINTENANCE. The M1 impact remained PENDING with 0 attempts and the M2 application remained APPROVED. Explicit receiver control succeeded. Track M1 #13 and M2 #14; see docs/implementation/m3-urgency-and-delivery.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
