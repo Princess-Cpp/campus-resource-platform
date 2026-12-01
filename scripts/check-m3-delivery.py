@@ -104,7 +104,11 @@ def main():
         with (run/(stage+'.log')).open('w') as log:
             proc = subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in proc.stdout:
-                log.write(scrub(line)); lines.append(line)
+                safe_line = scrub(line)
+                log.write(safe_line)
+                if stage in ('packaged-pages', 'three-module-http'):
+                    print(safe_line, end='', flush=True)
+                lines.append(line)
             code = proc.wait()
         result = summarize_frontend(''.join(lines), code) if stage == 'frontend' else {'passed': code == 0, 'exitCode': code}
         report['stages'][stage] = result; save()
