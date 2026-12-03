@@ -1,5 +1,19 @@
 # M3 验收与交接入口
 
+## 2026-12-03 · PR #12 的 M3 调用侧验收
+
+**通过。** M1 使用 PR #12 的 `9297eca`，M3 使用 `ef424e1`。两个打包服务通过 HTTP 对接，各用独立 MySQL 测试库。报修、调度、维修、验收分别使用不同测试账号。学生端始终查询 12 月 4 日 10:00–12:00（上海时间），对照教室在每次查询中均可见。[M3 正式评审](https://github.com/Princess-Cpp/campus-resource-platform/pull/12#pullrequestreview-6162658591) · [三张工单及逐项测试记录](https://github.com/Princess-Cpp/campus-resource-platform/pull/12#issuecomment-7365368919)
+
+| 场景 | 验收结果 |
+| --- | --- |
+| 停用教室报修 | 报修页显示「已停用，可报修」。开始维修和提交完工后，M1 均保留该单的阻塞。独立验收后该来源释放，学生在维修前、维修中、验收后均查不到该教室的座位。 |
+| 开放教室同时有两张维修单 | 两单开始维修后，学生查不到该教室。先验收 A，M1 显示 A 已释放（v2）、B 仍有效（v1），学生仍查不到座位。再验收 B，其来源释放（v2），同一座位重新可约。[仅完成 A 时的查询](evidence/pr12-m3/06-only-one-released.png) · [两单均完成时的查询](evidence/pr12-m3/07-both-released.png) |
+| 注销或不存在的教室 | 注销教室未出现在报修选项中。分别向 M3 提交这两类教室的报修请求，均返回 HTTP 404（`NOT_FOUND`）。 |
+
+M1 的 7 个预约模块测试通过了两轮独立库回归。本次确认维修阻塞与按工单释放的行为。已有预约与 M2 活动受维修影响后的补偿另见 [INT-04 投递跟踪](https://github.com/Princess-Cpp/campus-resource-platform/issues/13) 与 [M2 接入跟踪](https://github.com/Princess-Cpp/campus-resource-platform/issues/14)。
+
+## 此前各轮验证
+
 2026-12-01 更新后的六库配置、紧急复核、打包页面和三模块验收入口见[本轮交付说明](m3-urgency-and-delivery.md)。下文保留各轮验证时的配置与结果。
 
 后续收尾与明确的分支/提交、逐角色浏览器实测见[交付候选](m3-delivery-candidate.md)；两项尚未关闭的跨组差异见[联调交接](m3-integration-gaps.md)。以下历史记录保留，团队成员人工签收状态不因 AI 实测而改写。
@@ -50,7 +64,7 @@ python3 scripts/check-m3-delivery.py
 
 ## 逐角色人工验收及录屏顺序
 
-使用虚构报修人、另一个学生、区域调度员、两名维修人、独立验收人、主管、统计员。角色可用多个浏览器会话或依次退出登录，不修改公开种子冒充团队正式授权。本表是待执行清单，本轮不代填成员姓名、组内决定或人工通过。
+使用虚构报修人、另一个学生、区域调度员、两名维修人、独立验收人、主管、统计员。角色可用多个浏览器会话或依次退出登录，不修改公开种子冒充团队正式授权。表中按案例记录已覆盖的场景，其余待执行项标为 `not_run`。
 
 |案例/需求|动作与观察|现有自动证据入口|人工结果|
 |---|---|---|---|
@@ -59,7 +73,7 @@ python3 scripts/check-m3-delivery.py
 |AC-03 /01.3、INT-02|开始维修先显示待确认；确认后IN_PROGRESS；M1搜索排除且直接预约拒绝|TestRepairHTTPFullLifecycleAndIndependentAcceptance|not_run|
 |AC-04 /01.2|维修中交接，旧人失去动作权；资源阻塞保留，计时不重置|TestReassignmentRevokesOldWorkerAndPreservesClock、TestRepairHTTPFullLifecycleAndIndependentAcceptance|not_run|
 |AC-05 /01.4|提交完工仍阻塞；维修人/曾参与者自验收拒绝；独立验收人拒绝后继续维修|TestRepairCurrentAndHistoricalParticipantsCannotSelfAccept、完整维修链路|not_run|
-|AC-06 /01.4、INT-03|两张同室工单只完成一张，另一M3和M2来源保留，停用标记不被恢复|TestRepairReleasePreservesOtherM3AndM2Sources、TestRepairReleaseDoesNotEnableDisabledRoom|not_run|
+|AC-06 /01.4、INT-03|两张同室工单只完成一张，另一M3和M2来源保留，停用标记不被恢复|TestRepairReleasePreservesOtherM3AndM2Sources、TestRepairReleaseDoesNotEnableDisabledRoom|PR #12 已验收双 M3 来源隔离和停用保护；与 M2 来源并存待验|
 |AC-07 /01.5|本人未维修前可取消，终态不能再派单；维修后普通取消拒绝|TestEarlyCancellationTerminalAndForgery、TestRepairStartAndCancellationRaceOnlyOneVersionWins|not_run|
 |AC-08 /01.6|本人对完成单评价一次，其他人/过期/非法分值失败；评价不改资源|TestEvaluationOnlyReporterAndSameKeyReplays、TestEvaluationInputWindowAndHistoricalReplay|not_run|
 |AC-09 /02.1|可控时钟在期限边界升级一次，重启不重复；缺主管可见且后续路由重试|TestEscalationBoundaryConcurrentAndRestart、TestEscalationMissingDirectoryRoutesSameEventAfterRecovery|not_run|
