@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"database/sql"
 
+	"campus-resource-platform/backend/internal/common/catalog"
 	"campus-resource-platform/backend/internal/common/identity"
 	"campus-resource-platform/backend/internal/dev"
 	"campus-resource-platform/backend/internal/m1"
@@ -11,7 +13,7 @@ import (
 
 type m2Directory struct {
 	identity *identity.Store
-	fixture  *dev.M2Fixture
+	catalog  catalog.Store
 }
 
 func (d *m2Directory) Authenticate(ctx context.Context, token string) (m2.Actor, error) {
@@ -35,7 +37,35 @@ func (d *m2Directory) Actors(ctx context.Context) ([]m2.Actor, error) {
 }
 
 func (d *m2Directory) Rooms(ctx context.Context) ([]m2.Room, error) {
-	return d.fixture.Rooms(ctx)
+	spaces, err := d.catalog.Rooms(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	rooms := make([]m2.Room, 0, len(spaces))
+	for _, r := range spaces {
+		rooms = append(rooms, m2.Room{ID: r.ID, Name: r.Name, Area: r.Area, Department: r.Department,
+			Capacity: r.Capacity, Active: r.Status == catalog.Active, OpenHour: r.OpenHour, CloseHour: r.CloseHour})
+	}
+	return rooms, nil
+}
+
+type m1Catalog struct{ store catalog.Store }
+
+func (c m1Catalog) Rooms(ctx context.Context, tx *sql.Tx) ([]m1.Room, error) {
+	spaces, err := c.store.Rooms(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rooms := make([]m1.Room, 0, len(spaces))
+	for _, r := range spaces {
+		seats := make([]m1.Seat, 0, len(r.Seats))
+		for _, seat := range r.Seats {
+			seats = append(seats, m1.Seat{ID: seat.ID, Label: seat.Label, Outlet: seat.Outlet, Active: seat.Active})
+		}
+		rooms = append(rooms, m1.Room{ID: r.ID, Name: r.Name, Area: r.Area, Department: r.Department,
+			Active: r.Status == catalog.Active, OpenHour: r.OpenHour, CloseHour: r.CloseHour, Seats: seats})
+	}
+	return rooms, nil
 }
 
 func m2Actor(principal identity.Principal) m2.Actor {
