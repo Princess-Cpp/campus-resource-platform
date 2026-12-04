@@ -22,6 +22,7 @@ import (
 
 // testM2ServiceToken is test-only; runtime tokens must come from M2_SERVICE_TOKEN.
 const testM2ServiceToken = "m2-service"
+const testM3ServiceToken = "test-only-m3-resource-service"
 
 type harness struct {
 	t         *testing.T
@@ -59,7 +60,7 @@ func setup(t *testing.T) *harness {
 		t.Fatal(e)
 	}
 	// Test-only data cleanup in the isolated test database, never production or preview.
-	for _, table := range []string{"m2_commands", "m2_events", "m2_outbox", "m2_operations", "m2_applications", "m1_operations", "m1_sources", "m1_bookings", "m1_audit", "m1_outbox", "m1_violations"} {
+	for _, table := range []string{"m2_maintenance_impacts", "m2_commands", "m2_events", "m2_outbox", "m2_operations", "m2_applications", "m1_operations", "m1_sources", "m1_bookings", "m1_audit", "m1_outbox", "m1_violations"} {
 		if _, e = db.Exec("DELETE FROM " + table); e != nil {
 			t.Fatal(e)
 		}
@@ -69,6 +70,7 @@ func setup(t *testing.T) *harness {
 		t.Fatal(e)
 	}
 	f.Tokens[testM2ServiceToken] = booking.Actor{ID: testM2ServiceToken, Service: "M2"}
+	f.Tokens[testM3ServiceToken] = booking.Actor{ID: testM3ServiceToken, Service: "M3"}
 	d, e := dev.LoadClassroom("../../dev-fixture.json")
 	if e != nil {
 		t.Fatal(e)
@@ -89,6 +91,9 @@ func setup(t *testing.T) *harness {
 	h.s = classroom.New(db, d, &classroom.HTTPResources{BaseURL: h.server.URL, Token: testM2ServiceToken})
 	h.s.Now = func() time.Time { return h.now }
 	h.s.Register(router)
+	if e = h.s.RegisterMaintenanceImpacts(router, impactTestCredential); e != nil {
+		t.Fatal(e)
+	}
 	return h
 }
 func (h *harness) request(method, path, token, key string, body any) (int, []byte) {

@@ -3,6 +3,7 @@ package main
 import (
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/classroom"
+	"campus-resource-platform/backend/internal/common/catalog"
 	"campus-resource-platform/backend/internal/dev"
 	"campus-resource-platform/backend/internal/identity"
 	"campus-resource-platform/backend/migrations"
@@ -77,10 +78,21 @@ func main() {
 		}
 	}
 	identityHTTP := &identity.HTTP{Store: identityStore}
-	s := booking.New(db, f, []byte(secret))
+	m2Enabled := os.Getenv("M2_ENABLED") == "true"
+	catalogStore := catalog.Store{DB: db}
+	var bookingCatalog booking.Catalog = f
+	if m2Enabled {
+		if os.Getenv("M2_CATALOG_DEV_SEED") == "true" {
+			if err := dev.SeedCatalogDevelopment(ctx, catalogStore); err != nil {
+				log.Fatal(err)
+			}
+		}
+		bookingCatalog = m1Catalog{store: catalogStore}
+	}
+	s := booking.New(db, bookingCatalog, []byte(secret))
 	r := s.Router(bookingAuthenticate(identityStore, f), identityHTTP.CSRFMiddleware())
 	identityHTTP.Register(r)
-	if os.Getenv("M2_ENABLED") == "true" {
+	if m2Enabled {
 		fixtureDirectory, err := dev.LoadClassroom(os.Getenv("M1_DEV_FIXTURE"))
 		if err != nil {
 			log.Fatal(err)
@@ -89,10 +101,20 @@ func main() {
 		if base == "" || token == "" {
 			log.Fatal("M2_RESOURCE_URL and M2_SERVICE_TOKEN are required")
 		}
-		directory := &classroomDirectory{identity: identityStore, fixture: fixtureDirectory}
+		directory := &classroomDirectory{identity: identityStore, catalog: catalogStore}
 		classroomService := classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
 		classroomService.Policy = fixtureDirectory.Policy
 		classroomService.Register(r)
+		if impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN"); impactToken != "" {
+			_, isFixtureCredential := f.Tokens[impactToken]
+			_, isM2FixtureCredential := fixtureDirectory.Tokens[impactToken]
+			if impactToken == token || impactToken == os.Getenv("M3_SERVICE_TOKEN") || isFixtureCredential || isM2FixtureCredential {
+				log.Fatal("maintenance impact delivery requires a separate service credential")
+			}
+			if err := classroomService.RegisterMaintenanceImpacts(r, impactToken); err != nil {
+				log.Fatal(err)
+			}
+		}
 		go func() {
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()

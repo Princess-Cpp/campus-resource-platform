@@ -102,4 +102,3 @@ func TestReleasingOneMaintenanceSourceKeepsOtherSource(t *testing.T) {
 		}
 	}
 }
-

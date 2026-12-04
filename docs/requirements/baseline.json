@@ -554,13 +554,16 @@
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
-        "docs/implementation/m2-code.md"
+        "backend/internal/classroom/maintenance_impacts_test.go",
+        "docs/implementation/m2-code.md",
+        "docs/implementation/m2-issue-14.md"
       ],
       "evidence": [
         "2026-10-14: 10 M2 real MySQL/HTTP integration tests passed with go test -race -count=1 ./...; go vet ./... passed",
         "Read-scope mutation caused TestM2HTTPWorkflowAndScopes to fail (expected 404, got 200); restored implementation passed",
         "Frontend build passed; no frontend automated tests run, manual acceptance pending",
-        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md"
+        "SQL identity/login is integrated.",
+        "2026-12-03, ed8a525 + #14 patch: receiving the maintenance event twice over HTTP writes one MAINTENANCE_CANCEL audit and outbox entry; external notification delivery and approver reassignment remain open."
       ],
       "owner_module_group": "M2",
       "ownership_status": "user_stated_module_assignment",
@@ -921,11 +924,11 @@
       "acceptance_section": "D-02.1 空间主数据",
       "origin": "derived_from_course_requirement",
       "approval_status": "pending_review",
-      "implementation_status": "not_started",
-      "verification_status": "not_run",
-      "implementation_files": [],
-      "verification_files": [],
-      "evidence": [],
+      "implementation_status": "partial_development",
+      "verification_status": "backend_integration_passed_manual_pending",
+      "implementation_files": ["backend/internal/common/catalog", "backend/migrations/012_d02_catalog.sql", "backend/cmd/catalog-provision", "backend/cmd/server/identity_adapters.go"],
+      "verification_files": ["backend/internal/classroom/catalog_integration_test.go", "docs/implementation/m2-issue-14.md"],
+      "evidence": ["2026-12-03: isolated MySQL verified directory provisioning/replay, preserved lifecycle, report scope, and rollback of a conflicting manifest. Management writes and final M3 adapter acceptance remain open."],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
       "ownership_document": "docs/process/module-ownership.md",
@@ -942,11 +945,11 @@
       "acceptance_section": "D-02.2 开放规则与停用",
       "origin": "derived_from_course_requirement",
       "approval_status": "pending_review",
-      "implementation_status": "not_started",
+      "implementation_status": "partial_development",
       "verification_status": "not_run",
-      "implementation_files": [],
-      "verification_files": [],
-      "evidence": [],
+      "implementation_files": ["backend/internal/common/catalog", "backend/migrations/012_d02_catalog.sql", "backend/cmd/server/identity_adapters.go"],
+      "verification_files": ["backend/internal/classroom/catalog_integration_test.go", "backend/cmd/server/catalog_resources_test.go", "docs/implementation/m2-issue-14.md"],
+      "evidence": ["The 2026-12-03 isolated MySQL test verifies disabled/retired directory reads and report scope. On 2026-12-04 SQL-backed resource HTTP tests verified disabled stays unbookable after release. Full opening-rule, safe disable mutations and three-module lifecycle acceptance have not run."],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
       "ownership_document": "docs/process/module-ownership.md",
@@ -1080,18 +1083,24 @@
       "implementation_status": "partial_development",
       "verification_status": "backend_integration_passed_manual_pending",
       "implementation_files": [
+        "backend/cmd/server/identity_adapters.go",
         "backend/internal/booking/resources.go",
-        "backend/internal/booking/http.go"
+        "backend/internal/booking/http.go",
+        "backend/internal/booking/types.go",
+        "backend/internal/booking/service.go"
       ],
       "verification_files": [
+        "backend/cmd/server/catalog_resources_test.go",
         "backend/internal/classroom/integration_test.go",
         "backend/internal/booking/maintenance_integration_test.go",
         "backend/internal/booking/service_test.go",
-        "docs/implementation/m2-code.md"
+        "docs/implementation/m2-code.md",
+        "docs/implementation/m2-issue-14.md"
       ],
       "evidence": [
         "Resource operations implement source-scoped hold/block/release, idempotency keys and version fences.",
-        "M2 real-MySQL/HTTP tests cover room hold conflict, release and response-loss recovery; M1 MySQL tests cover DISABLED maintenance block/release and RETIRED/missing room rejection, including repeated runs. Room state tests reject contradictory Status/Active values. M3 caller integration is not implemented."
+        "M2 real-MySQL/HTTP tests cover room hold conflict, release and response-loss recovery; M1 MySQL tests cover DISABLED maintenance block/release and RETIRED/missing room rejection, including repeated runs. Room state tests reject contradictory Status/Active values.",
+        "2026-12-04 on f13610f plus the PR #17 review patch: SQL/MySQL resource HTTP cases passed for ACTIVE, DISABLED, RETIRED and contradictory inputs. Removing the mismatch check caused both negative HTTP cases to fail; the normal implementation passed. Complete D-04.2 and M3 caller acceptance remain pending."
       ],
       "owner_module_group": "M1",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1267,12 +1276,14 @@
       "implementation_status": "partial_development",
       "verification_status": "not_run",
       "implementation_files": [
+        "backend/cmd/server/identity_adapters.go",
         "backend/internal/booking/resources.go",
         "backend/internal/booking/types.go"
       ],
-      "verification_files": ["backend/internal/booking/maintenance_integration_test.go"],
+      "verification_files": ["backend/internal/booking/maintenance_integration_test.go", "backend/cmd/server/catalog_resources_test.go", "docs/implementation/m2-issue-14.md"],
       "evidence": [
-        "M1 resource side implements maintenance block and source-scoped release; isolated MySQL tests passed twice for DISABLED block/release and RETIRED/missing rejection. M3 workorder persistence/API/UI and real M3 integration are not implemented, so the link is not verified."
+        "M1 resource side implements maintenance block and source-scoped release; isolated MySQL tests passed twice for DISABLED block/release and RETIRED/missing rejection.",
+        "2026-12-04: the SQL DISABLED room accepts an M3 block, releases the work-order source and remains unbookable through M1 HTTP. This branch has not run M3 workflow or final joint acceptance."
       ],
       "owner_module_group": "M3",
       "ownership_status": "proposed_pending_review",
@@ -1316,11 +1327,11 @@
       "acceptance_section": "补充集成：INT-04 停用、维修对既有使用的影响",
       "origin": "integration_or_engineering_refinement",
       "approval_status": "pending_review",
-      "implementation_status": "not_started",
+      "implementation_status": "partial_development",
       "verification_status": "not_run",
-      "implementation_files": [],
-      "verification_files": [],
-      "evidence": [],
+      "implementation_files": ["backend/internal/classroom/maintenance_impacts.go", "backend/internal/classroom/tasks.go", "backend/migrations/013_m2_maintenance_inbox.sql", "contracts/m2-maintenance-impacts.openapi.json"],
+      "verification_files": ["backend/internal/classroom/maintenance_impacts_test.go", "docs/implementation/m2-issue-14.md"],
+      "evidence": ["2026-12-03: the M2 HTTP/MySQL consumer test passed both cancellation and termination, preserving the M3 block. Source-version mutation failed both cases as expected. The test explicitly delivers the event; automatic three-module delivery and full INT-04 acceptance have not run."],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
       "ownership_document": "docs/process/module-ownership.md",
