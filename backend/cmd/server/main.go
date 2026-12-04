@@ -1,11 +1,11 @@
 package main
 
 import (
+	"campus-resource-platform/backend/internal/booking"
+	"campus-resource-platform/backend/internal/classroom"
 	"campus-resource-platform/backend/internal/common/catalog"
-	"campus-resource-platform/backend/internal/common/identity"
 	"campus-resource-platform/backend/internal/dev"
-	"campus-resource-platform/backend/internal/m1"
-	"campus-resource-platform/backend/internal/m2"
+	"campus-resource-platform/backend/internal/identity"
 	"campus-resource-platform/backend/migrations"
 	"context"
 	"database/sql"
@@ -26,7 +26,7 @@ var web embed.FS
 
 func main() {
 	if os.Getenv("M1_DEV_MODE") != "true" {
-		log.Fatal("M1_DEV_MODE=true is required until M2 identity/catalog is integrated")
+		log.Fatal("M1_DEV_MODE=true is required until D-02 catalog is integrated")
 	}
 	secret := os.Getenv("M1_CODE_SECRET")
 	if len(secret) < 32 {
@@ -35,6 +35,24 @@ func main() {
 	f, e := dev.Load(os.Getenv("M1_DEV_FIXTURE"))
 	if e != nil {
 		log.Fatal(e)
+	}
+	for _, service := range []struct {
+		env, id, module string
+	}{
+		{"M2_SERVICE_TOKEN", "m2-service", "M2"},
+		{"M3_SERVICE_TOKEN", "m3-service", "M3"},
+	} {
+		token := os.Getenv(service.env)
+		if token == "" {
+			continue
+		}
+		if len(token) < 32 {
+			log.Fatalf("%s must contain at least 32 bytes", service.env)
+		}
+		if _, exists := f.Tokens[token]; exists {
+			log.Fatalf("%s must not reuse a dev fixture token", service.env)
+		}
+		f.Tokens[token] = booking.Actor{ID: service.id, Service: service.module}
 	}
 	db, e := sql.Open("mysql", os.Getenv("MYSQL_DSN"))
 	if e != nil {
@@ -62,7 +80,7 @@ func main() {
 	identityHTTP := &identity.HTTP{Store: identityStore}
 	m2Enabled := os.Getenv("M2_ENABLED") == "true"
 	catalogStore := catalog.Store{DB: db}
-	var bookingCatalog m1.Catalog = f
+	var bookingCatalog booking.Catalog = f
 	if m2Enabled {
 		if os.Getenv("M2_CATALOG_DEV_SEED") == "true" {
 			if err := dev.SeedCatalogDevelopment(ctx, catalogStore); err != nil {
@@ -71,11 +89,11 @@ func main() {
 		}
 		bookingCatalog = m1Catalog{store: catalogStore}
 	}
-	s := m1.New(db, bookingCatalog, []byte(secret))
-	r := s.Router(m1Authenticate(identityStore, f), identityHTTP.CSRFMiddleware())
+	s := booking.New(db, bookingCatalog, []byte(secret))
+	r := s.Router(bookingAuthenticate(identityStore, f), identityHTTP.CSRFMiddleware())
 	identityHTTP.Register(r)
 	if m2Enabled {
-		fixtureDirectory, err := dev.LoadM2(os.Getenv("M1_DEV_FIXTURE"))
+		fixtureDirectory, err := dev.LoadClassroom(os.Getenv("M1_DEV_FIXTURE"))
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -83,17 +101,17 @@ func main() {
 		if base == "" || token == "" {
 			log.Fatal("M2_RESOURCE_URL and M2_SERVICE_TOKEN are required")
 		}
-		directory := &m2Directory{identity: identityStore, catalog: catalogStore}
-		classroom := m2.New(db, directory, &m2.HTTPResources{BaseURL: base, Token: token})
-		classroom.Policy = fixtureDirectory.Policy
-		classroom.Register(r)
+		directory := &classroomDirectory{identity: identityStore, catalog: catalogStore}
+		classroomService := classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
+		classroomService.Policy = fixtureDirectory.Policy
+		classroomService.Register(r)
 		if impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN"); impactToken != "" {
 			_, isFixtureCredential := f.Tokens[impactToken]
 			_, isM2FixtureCredential := fixtureDirectory.Tokens[impactToken]
 			if impactToken == token || impactToken == os.Getenv("M3_SERVICE_TOKEN") || isFixtureCredential || isM2FixtureCredential {
 				log.Fatal("maintenance impact delivery requires a separate service credential")
 			}
-			if err := classroom.RegisterMaintenanceImpacts(r, impactToken); err != nil {
+			if err := classroomService.RegisterMaintenanceImpacts(r, impactToken); err != nil {
 				log.Fatal(err)
 			}
 		}
@@ -101,7 +119,7 @@ func main() {
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()
 			for range ticker.C {
-				if err := classroom.Tick(ctx); err != nil {
+				if err := classroomService.Tick(ctx); err != nil {
 					log.Printf("M2 task error: %v", err)
 				}
 			}

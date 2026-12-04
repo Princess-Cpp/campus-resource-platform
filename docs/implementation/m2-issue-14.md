@@ -51,3 +51,9 @@ M2 后台从收件箱读取并锁定目标申请，校验教室、申请来源�
 - `backend/cmd/server/identity_adapters.go`、`backend/cmd/server/main.go`。以新版 `booking/classroom/identity` 装配为基线，保留 SQL 目录、M2 接收端，并核对主分支服务凭证配置。
 - `backend/internal/m2/` 下的 `catalog_integration_test.go`、`maintenance_impacts.go`、`maintenance_impacts_test.go`。迁至 `backend/internal/classroom/` 后同步包名、引用与测试。资源测试也要改用 `booking`。
 - `docs/requirements/baseline.json`。合并各自的证据和更新后的路径，保留待验收状态。
+
+## 合并工作区回归
+
+合并结果以 `d96e103` 和 `8f3fe32` 为父版本。M1 使用 `booking`，M2 使用 `classroom`，身份使用 `identity`。保留主分支的服务身份配置和 M2 的 SQL 目录、状态映射、维修接收端。HTTP 路径和数据库迁移没有新增变更。
+
+已在四个隔离 MySQL 8.4 库配置真实连接并运行 `go test -race -count=1 -v ./...`。SQL 状态、停用阻塞和来源隔离、M2 接收、审批和身份回归通过。前端五项测试、构建和 `go vet ./...` 通过。#16 自动发送与三模块全链路验收仍待联合候选验证。

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/common/catalog"
-	"campus-resource-platform/backend/internal/m1"
 	"campus-resource-platform/backend/migrations"
 )
 
@@ -58,7 +58,7 @@ func TestSQLCatalogResourceOperations(t *testing.T) {
 		{name: "disabled_with_true_flag", status: catalog.Disabled, contradictory: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			roomID := m1.ID()
+			roomID := booking.ID()
 			seatID := roomID + "-seat"
 			raw, err := json.Marshal([]catalog.Room{{
 				ID: roomID, Name: tc.name, Area: "test-area", Capacity: 30, Status: tc.status,
@@ -74,39 +74,39 @@ func TestSQLCatalogResourceOperations(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			i := slices.IndexFunc(rooms, func(room m1.Room) bool { return room.ID == roomID })
+			i := slices.IndexFunc(rooms, func(room booking.Room) bool { return room.ID == roomID })
 			if i == -1 || rooms[i].Status != string(tc.status) || rooms[i].Active != (tc.status == catalog.Active) {
 				t.Fatalf("SQL catalog did not preserve %s with its derived active flag", tc.status)
 			}
-			var directory m1.Catalog = sqlCatalog
+			var directory booking.Catalog = sqlCatalog
 			if tc.contradictory {
 				// SQL persists one status. Inject an inconsistent legacy flag
 				// at the provider boundary while keeping the real SQL reads.
 				directory = contradictoryCatalog{Catalog: sqlCatalog, roomID: roomID}
 			}
-			s := m1.New(db, directory, []byte("fictional-local-test-signing-secret"))
+			s := booking.New(db, directory, []byte("fictional-local-test-signing-secret"))
 			s.Now = func() time.Time { return now }
-			server := httptest.NewServer(s.Router(func(_ context.Context, token string) (m1.Actor, error) {
+			server := httptest.NewServer(s.Router(func(_ context.Context, token string) (booking.Actor, error) {
 				switch token {
 				case "M2", "M3":
-					return m1.Actor{Service: token}, nil
+					return booking.Actor{Service: token}, nil
 				case "student":
-					return m1.Actor{ID: "student", Permissions: []string{"booking.create"}}, nil
+					return booking.Actor{ID: "student", Permissions: []string{"booking.create"}}, nil
 				default:
-					return m1.Actor{}, fmt.Errorf("unknown test actor")
+					return booking.Actor{}, fmt.Errorf("unknown test actor")
 				}
 			}))
 			t.Cleanup(server.Close)
 
-			hold := m1.Operation{OperationID: m1.ID(), Action: "HOLD_ROOM_INTERVAL", SourceModule: "M2",
-				SourceBusinessID: m1.ID(), SourceVersion: 1, RoomID: roomID,
+			hold := booking.Operation{OperationID: booking.ID(), Action: "HOLD_ROOM_INTERVAL", SourceModule: "M2",
+				SourceBusinessID: booking.ID(), SourceVersion: 1, RoomID: roomID,
 				StartAt: &start, EndAt: &end, DeadlineAt: &deadline}
 			checkCatalogOperation(t, server, hold, tc.wantHold)
 			if tc.wantHold {
 				checkCatalogOperation(t, server, releaseCatalogOperation(hold), true)
 			}
-			block := m1.Operation{OperationID: m1.ID(), Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3",
-				SourceBusinessID: m1.ID(), SourceVersion: 1, RoomID: roomID}
+			block := booking.Operation{OperationID: booking.ID(), Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3",
+				SourceBusinessID: booking.ID(), SourceVersion: 1, RoomID: roomID}
 			checkCatalogOperation(t, server, block, tc.wantBlock)
 			if tc.wantBlock {
 				checkCatalogSource(t, db, block, true)
@@ -115,8 +115,8 @@ func TestSQLCatalogResourceOperations(t *testing.T) {
 			checkCatalogSource(t, db, block, false)
 			if !tc.wantHold {
 				var response struct{ Error struct{ Code string } }
-				code := catalogPOST(t, server, "/m1/bookings", "student", m1.ID(),
-					m1.BookRequest{RoomID: roomID, SeatID: seatID, StartAt: start, EndAt: end}, &response)
+				code := catalogPOST(t, server, "/m1/bookings", "student", booking.ID(),
+					booking.BookRequest{RoomID: roomID, SeatID: seatID, StartAt: start, EndAt: end}, &response)
 				if code != http.StatusConflict || response.Error.Code != "RESOURCE_UNAVAILABLE" {
 					t.Fatalf("booking after resource operations: HTTP %d %q", code, response.Error.Code)
 				}
@@ -132,7 +132,7 @@ func TestSQLCatalogResourceOperations(t *testing.T) {
 	}
 }
 
-func checkCatalogSource(t *testing.T, db *sql.DB, op m1.Operation, wantActive bool) {
+func checkCatalogSource(t *testing.T, db *sql.DB, op booking.Operation, wantActive bool) {
 	t.Helper()
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM m1_sources WHERE module=? AND business_id=? AND active=1",
@@ -145,11 +145,11 @@ func checkCatalogSource(t *testing.T, db *sql.DB, op m1.Operation, wantActive bo
 }
 
 type contradictoryCatalog struct {
-	m1.Catalog
+	booking.Catalog
 	roomID string
 }
 
-func (c contradictoryCatalog) Rooms(ctx context.Context, tx *sql.Tx) ([]m1.Room, error) {
+func (c contradictoryCatalog) Rooms(ctx context.Context, tx *sql.Tx) ([]booking.Room, error) {
 	rooms, err := c.Catalog.Rooms(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -162,15 +162,15 @@ func (c contradictoryCatalog) Rooms(ctx context.Context, tx *sql.Tx) ([]m1.Room,
 	return rooms, nil
 }
 
-func releaseCatalogOperation(op m1.Operation) m1.Operation {
-	return m1.Operation{OperationID: m1.ID(), Action: "RELEASE_SOURCE", SourceModule: op.SourceModule,
+func releaseCatalogOperation(op booking.Operation) booking.Operation {
+	return booking.Operation{OperationID: booking.ID(), Action: "RELEASE_SOURCE", SourceModule: op.SourceModule,
 		SourceBusinessID: op.SourceBusinessID, SourceVersion: op.SourceVersion + 1, RoomID: op.RoomID}
 }
 
-func checkCatalogOperation(t *testing.T, server *httptest.Server, op m1.Operation, allow bool) {
+func checkCatalogOperation(t *testing.T, server *httptest.Server, op booking.Operation, allow bool) {
 	t.Helper()
 	var response struct {
-		Data  m1.Receipt
+		Data  booking.Receipt
 		Error struct{ Code string }
 	}
 	code := catalogPOST(t, server, "/internal/resources/operations", op.SourceModule, op.OperationID, op, &response)

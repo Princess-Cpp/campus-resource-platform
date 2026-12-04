@@ -1,4 +1,4 @@
-package m2_test
+package classroom_test
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"campus-resource-platform/backend/internal/m1"
-	"campus-resource-platform/backend/internal/m2"
+	"campus-resource-platform/backend/internal/booking"
+	"campus-resource-platform/backend/internal/classroom"
 )
 
 const impactTestCredential = "fictional-test-only-impact-credential"
@@ -27,14 +27,14 @@ func TestM2MaintenanceImpactHTTPReleaseAndReplay(t *testing.T) {
 			if target == "TERMINATED" {
 				h.now = b.StartAt
 			}
-			block := m1.Operation{OperationID: "maintenance-1", Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3",
+			block := booking.Operation{OperationID: "maintenance-1", Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3",
 				SourceBusinessID: "maintenance-workorder", SourceVersion: 1, RoomID: b.RoomID}
-			status, raw := h.request("POST", "/internal/resources/operations", "m3-service", block.OperationID, block)
-			var body struct{ Data m1.Receipt }
+			status, raw := h.request("POST", "/internal/resources/operations", testM3ServiceToken, block.OperationID, block)
+			var body struct{ Data booking.Receipt }
 			if status != http.StatusOK || json.Unmarshal(raw, &body) != nil || body.Data.OperationStatus != "CONFIRMED" {
 				t.Fatalf("could not establish maintenance block by HTTP: %d %s", status, raw)
 			}
-			event := m2.MaintenanceImpact{
+			event := classroom.MaintenanceImpact{
 				EventID: "m2-impact-1", Type: "ROOM_MAINTENANCE_STARTED", RoomID: b.RoomID,
 				SourceModule: "M3", SourceBusinessID: block.SourceBusinessID, SourceVersion: 1,
 				ApplicationID: b.ID, ApplicationSourceVersion: b.SourceVersion, OccurredAt: h.now, CorrelationID: "trace",
@@ -60,7 +60,7 @@ func TestM2MaintenanceImpactHTTPReleaseAndReplay(t *testing.T) {
 			h.code(http.StatusConflict, "IDEMPOTENCY_CONFLICT", "POST", impactPath, impactTestCredential, "", conflict)
 
 			// Construct a fresh service to prove the accepted event survives a restart.
-			receiver := m2.New(h.db, h.directory, &m2.HTTPResources{BaseURL: h.server.URL, Token: "m2-service"})
+			receiver := classroom.New(h.db, h.directory, &classroom.HTTPResources{BaseURL: h.server.URL, Token: testM2ServiceToken})
 			receiver.Now = func() time.Time { return h.now }
 			if err := receiver.Tick(context.Background()); err != nil {
 				t.Fatal(err)
