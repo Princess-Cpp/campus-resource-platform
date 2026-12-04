@@ -7,7 +7,7 @@
 
 同一 SQL 目录给 M2 申请和当前 M1 资源目录提供教室、容量、开放时段、院系、生命周期和座位。共享 Go 入口为 `catalog.Store.Rooms`。资源端可传入其现有事务；M3 授权适配器可调用 `ReportableRooms`，传入服务端认证得出的院系和管辖区域。报修目录包含可见的 ACTIVE/DISABLED 教室，排除 RETIRED，由调用方先检查报修动作权限，提交时重新核对目标。
 
-SQL 只保存 `status`，旧 M1/M2 的布尔字段一律由 `status == ACTIVE` 派生。主分支和候选分支对矛盾的旧字段有不同规则。接入新版 M1 时传递显式状态，同时从该状态派生一致的 `active`；矛盾输入的统一拒绝策略交由三组评审。当前工作分支的 M1 仍只有布尔字段，停用可维修场景需在含 PR #12 的候选版本联调。
+SQL 只保存 `status`；M1/M2 的布尔字段由 `status == ACTIVE` 派生。M1 适配器同时传递显式 `Status`。按 #12 已合入主分支的规则，ACTIVE 可新增整室占用或维修阻塞，DISABLED 仅可新增维修阻塞，RETIRED 或矛盾状态拒绝两种操作。释放维修来源不改变目录状态。工作分支在旧 `internal/m1` 路径引入同一状态判定，以便独立验证评审修复。
 
 带空库运行 `scripts/dev-m2.sh` 时默认种下虚构的 room-101，`M2_CATALOG_DEV_SEED=false` 关闭此行为。不通过迁移写入虚构空间。实际空间由有数据库迁移权限的环境维护者以私有 JSON 清单初始化。从 `backend` 执行 `go run ./cmd/catalog-provision /absolute/path/to/rooms.json`，连接通过私有 `MYSQL_DSN` 注入。示例为虚构清单：
 
@@ -38,3 +38,16 @@ M2 后台从收件箱读取并锁定目标申请，校验教室、申请来源�
 - 通过临时 Go overlay 移除申请来源版本检查，`go test -overlay <临时文件> -count=1 -run TestM2MaintenanceImpactHTTPReleaseAndReplay -v ./internal/m2` 的两个子案例均按预期失败，陈旧事件把申请错误改成同步中。未使用 overlay 的全量回归随后通过。
 - 在另一个空的隔离库实际运行目录导入命令和编译后的服务。关闭开发目录种子、注册虚构用户后，M2 查询仅返回清单中的开放教室及 SQL 容量，停用教室被过滤；事件端点返回 401 拒绝携带 Cookie 的请求。 `go vet ./...` 和 `git diff --check` 通过。
 - 最终候选自动投递、人工界面和跨组三模块验收未运行。
+
+## PR #17 M1 评审修复（2026-12-04）
+
+- 基线为 `feat/m2-login@f13610f` 加工作区修复。按总约定 v0.2、D-02.1、D-04.2 和 INT-02 验证目录状态映射，规则对照主分支 `8f3fe32` 的 #12。HTTP v1 路径和数据库迁移版本未变。
+- `TestSQLCatalogResourceOperations` 在独立 `campus_catalog_check` 里导入 SQL 房间，使用真实 M1 HTTP 检查 ACTIVE、DISABLED、RETIRED，以及 ACTIVE/false、DISABLED/true 两种矛盾组合。矛盾输入在目录提供方边界构造，因为 SQL 只存一个状态。测试覆盖整室占用、维修阻塞、释放后停用仍不能预约，以及资源操作不改写目录状态。
+- 在临时副本移除 `Room.State()` 的一致性检查，两个矛盾用例都按预期失败，HTTP 把原应拒绝的操作错误确认。随后用原始文件执行 `go test -race -count=1 -v ./...`，四个隔离 MySQL 8.4 库上共 22 项顶层测试通过，0 失败、0 跳过。联调 #16 的自动投递与 M2 接收端仍待三组用统一候选版本执行。
+- 增补释放前后的实际来源断言后，以 `go test -race -count=2 -run TestSQLCatalogResourceOperations -v ./cmd/server` 连跑两次，五种情况均通过。 `go vet ./...` 与 `git diff --check` 通过。
+
+干跑合并 `origin/main@8f3fe32` 和 `f13610f` 已确认实际冲突，工作区未进入合并状态。人工处理时需要核对：
+
+- `backend/cmd/server/identity_adapters.go`、`backend/cmd/server/main.go`。以新版 `booking/classroom/identity` 装配为基线，保留 SQL 目录、M2 接收端，并核对主分支服务凭证配置。
+- `backend/internal/m2/` 下的 `catalog_integration_test.go`、`maintenance_impacts.go`、`maintenance_impacts_test.go`。迁至 `backend/internal/classroom/` 后同步包名、引用与测试。资源测试也要改用 `booking`。
+- `docs/requirements/baseline.json`。合并各自的证据和更新后的路径，保留待验收状态。

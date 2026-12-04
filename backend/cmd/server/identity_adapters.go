@@ -63,7 +63,8 @@ func (c m1Catalog) Rooms(ctx context.Context, tx *sql.Tx) ([]m1.Room, error) {
 			seats = append(seats, m1.Seat{ID: seat.ID, Label: seat.Label, Outlet: seat.Outlet, Active: seat.Active})
 		}
 		rooms = append(rooms, m1.Room{ID: r.ID, Name: r.Name, Area: r.Area, Department: r.Department,
-			Active: r.Status == catalog.Active, OpenHour: r.OpenHour, CloseHour: r.CloseHour, Seats: seats})
+			Status: string(r.Status), Active: r.Status == catalog.Active,
+			OpenHour: r.OpenHour, CloseHour: r.CloseHour, Seats: seats})
 	}
 	return rooms, nil
 }
