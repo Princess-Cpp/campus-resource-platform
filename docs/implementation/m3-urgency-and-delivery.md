@@ -55,3 +55,25 @@ M1 投递接线由 [Issue #13](https://github.com/Princess-Cpp/campus-resource-p
 - 将旧的内嵌页面交给同一页面检查，因 HTML 与当前构建不一致而被拒绝。临时 Go overlay 把“改判一般”错误地保存为紧急，旧工单行为测试按预期失败。
 - 正常三模块测试失败在 INT-04。M3 已建立阻塞，M1 个人预约以 MAINTENANCE 原因取消，M2 活动在 45 秒后仍为 APPROVED。M1 公开诊断接口返回 PENDING，尝试次数为 0。失败返回非零并阻止交付。
 - 单独验证接收端时，测试驱动显式把已持久化的事件送给 M2。随后实际观察到 M2 取消活动、释放自身来源、M3 保持阻塞，独立验收后座位恢复可约。这一步只验证接收及后续链路，正式验收入口仍要求后台自动投递。
+
+## 2026-12-05 INT-04 自动投递复测
+
+按[共同设计 0.2](../architecture/module-design-and-integration.md)和上方复跑步骤，在本机隔离库验证了两个候选版本。**[PR #16](https://github.com/Princess-Cpp/campus-resource-platform/pull/16) 的维修自动投递通过。** 它基于 [PR #15](https://github.com/Princess-Cpp/campus-resource-platform/pull/15) 的 `3fb93b7`，额外包含 M1 的后台投递修复。#15 原版本的失败记录仍然有效。
+
+### #16 · `04a2382` · 六库与打包制品
+
+- Go 1.27.4、Node 25.6.1、MySQL 8.4.13。检查器 6 项、后端竞态回归 104 个顶层测试和 36 个子测试、前端 37 项全部通过，无失败或跳过。Go vet 和打包通过。
+- Chrome 从打包的 Go 服务加载报修页和工单详情，HTML、JS、CSS 与本次构建一致。报修人没有改判按钮，调度员将紧急改为一般，报修人刷新后能看到结论和时间线。
+- 正常进程通过 HTTP 完成维修联调，全程未手动投递或重试。M1 以 `MAINTENANCE` 取消个人预约，M2 取消未来活动并只释放自己的来源。按同一事件 ID 回查，M1 为 `DELIVERED`，尝试 1 次，M2 仅有 1 条接收记录且为 `DONE`。完工待验收时 M3 仍阻塞，独立验收通过后原座位恢复可约。
+
+### #17 · `d03e89f` · 独立验证和待办
+
+[PR #17](https://github.com/Princess-Cpp/campus-resource-platform/pull/17) 在另一个 MySQL 容器使用 `campus_catalog_check` 和 `campus_m2_check`。设置 `CATALOG_TEST_DSN`、`M2_TEST_DSN` 后，在该版本的 `backend` 目录复跑：
+
+```sh
+go test -race -mod=readonly -count=1 -run '^(TestSQLCatalogResourceOperations|TestCatalogPersistsLifecycleAndScopesReporting|TestM2MaintenanceImpactHTTPReleaseAndReplay)$' ./cmd/server ./internal/classroom
+```
+
+3 个顶层测试和 7 个子测试全部通过，覆盖 SQL 目录状态映射、未来活动取消、进行中活动终止和事件重放。两个版本的 `MaintenanceImpact` 请求结构、接口路径、鉴权方式及响应码一致。
+
+#16 使用开发目录。与 #17 的只读合并检查发现 12 个冲突文件，涉及服务入口、资源仲裁、事件接收和前端等。请 M1（[#13](https://github.com/Princess-Cpp/campus-resource-platform/issues/13)）和 M2（[#14](https://github.com/Princess-Cpp/campus-resource-platform/issues/14)）协调保留后台投递、SQL 目录和接收端，合并冲突由组员处理。M3 待统一版本就绪后再跑同一门禁。本轮未验证合并版本、全部停用场景、远端 CI 或生产部署。

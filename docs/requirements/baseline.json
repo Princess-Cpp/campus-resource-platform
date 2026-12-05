@@ -1705,7 +1705,8 @@
       "evidence": [
         "2026-10-23 review closeout, base f647faa: verified M1 rejects maintenance block for inactive rooms and M2 has no maintenance-impact consumer; existing TERMINATE is not an equivalent future-activity contract. Joint cases J-01/J-02 recorded as unresolved/not_run; no cross-module business writes or invented team decisions. See docs/implementation/m3-integration-gaps.md.",
         "2026-11-12: user-authorized candidate STARTED impact HTTP/MySQL recovery and explicit room lifecycle tests passed; team review/manual joint acceptance pending; ENDED/ROOM_DISABLED not implemented. See m3-review-fixes.md.",
-        "2026-12-01: Normal single-process HTTP/MySQL test failed. M1 cancelled the existing seat reservation for MAINTENANCE. The M1 impact remained PENDING with 0 attempts and the M2 application remained APPROVED. Explicit receiver control succeeded. Track M1 #13 and M2 #14; see docs/implementation/m3-urgency-and-delivery.md."
+        "2026-12-01: Normal single-process HTTP/MySQL test failed. M1 cancelled the existing seat reservation for MAINTENANCE. The M1 impact remained PENDING with 0 attempts and the M2 application remained APPROVED. Explicit receiver control succeeded. Track M1 #13 and M2 #14; see docs/implementation/m3-urgency-and-delivery.md.",
+        "2026-12-05: PR #16 (04a2382, based on #15 at 3fb93b7) passed local packaged HTTP/MySQL with automatic delivery: one attempt, one M2 receipt, future activity cancelled, seat restored after independent acceptance. PR #17 (d03e89f) passed separate SQL catalog and receiver tests. Combined version not tested due to conflicts. #15 alone still lacks the runner. See docs/implementation/m3-urgency-and-delivery.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
