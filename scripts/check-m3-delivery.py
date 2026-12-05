@@ -11,9 +11,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASES = {'M1_TEST_DSN': 'campus_m1_check', 'M2_TEST_DSN': 'campus_m2_check',
-             'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check'}
+             'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check',
+             'MIGRATION_TEST_DSN': 'campus_migration_check', 'M3_E2E_TEST_DSN': 'campus_m3_e2e_check'}
 PACKAGES = ('booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
-REQUIRED = {'TestRepairHTTPFullLifecycleAndIndependentAcceptance',
+REQUIRED = {'TestUrgentDispatchReviewPersistsAndReplays', 'TestInterruptedMigrationResumesAndRejectsMismatch',
+            'TestRepairHTTPFullLifecycleAndIndependentAcceptance',
             'TestRepairReleasePreservesOtherM3AndM2Sources',
             'TestRepairLostStartReplyRestartsWithSameOperation',
             'TestEvaluationOnlyReporterAndSameKeyReplays',
@@ -31,6 +33,8 @@ def preflight(env):
             errors.append(name + ' is required (isolated test database only)')
         elif not re.fullmatch(r'[^?]*@(?:tcp|unix)\([^)]*\)/' + re.escape(database) + r'(?:\?.*)?$', value):
             errors.append(name + ' must target ' + database)
+    if not 10 <= len(env.get('M3_E2E_SEED_PASSWORD', '').encode()) <= 72:
+        errors.append('M3_E2E_SEED_PASSWORD must be 10 to 72 bytes for the isolated seed accounts')
     for command in ('go', 'node', 'npm', 'bash'):
         import shutil
         if not shutil.which(command):
@@ -100,7 +104,11 @@ def main():
         with (run/(stage+'.log')).open('w') as log:
             proc = subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in proc.stdout:
-                log.write(scrub(line)); lines.append(line)
+                safe_line = scrub(line)
+                log.write(safe_line)
+                if stage in ('packaged-pages', 'three-module-http'):
+                    print(safe_line, end='', flush=True)
+                lines.append(line)
             code = proc.wait()
         result = summarize_frontend(''.join(lines), code) if stage == 'frontend' else {'passed': code == 0, 'exitCode': code}
         report['stages'][stage] = result; save()
@@ -130,13 +138,17 @@ def main():
     print('backend: '+('passed' if result['passed'] else 'FAILED')+'; evidence: '+str(run), flush=True)
     if not result['passed']:
         report['status'] = 'failed'; save(); return 1
+    binary = str(run/'campus-server')
+    runtime = ['node', 'frontend/e2e/m3-runtime.mjs', binary]
     stages = [('vet', ['go', 'vet', '-mod=readonly', './...'], ROOT/'backend'),
-              ('backend-build', ['go', 'build', '-mod=readonly', '-o', str(run/'campus-server'), './cmd/server'], ROOT/'backend'),
-              ('frontend', ['bash', 'scripts/check-m3-preview.sh'], ROOT)]
+              ('package', ['bash', 'scripts/build.sh', binary], ROOT),
+              ('frontend', ['npm', 'test'], ROOT/'frontend'),
+              ('packaged-pages', [*runtime, 'pages'], ROOT),
+              ('three-module-http', [*runtime, 'integration'], ROOT)]
     for stage, args, cwd in stages:
         if not command(stage, args, cwd):
             report['status'] = 'failed'; save(); return 1
-    report['status'] = 'passed'; report['notVerified'] = ['team_review', 'manual_acceptance', 'INT-04', 'fresh_database', 'remote_ci', 'deployment']
+    report['status'] = 'passed'; report['notVerified'] = ['team_review', 'manual_acceptance', 'all_INT-04_scenarios', 'production_directory', 'remote_ci', 'deployment']
     save(); return 0
 
 

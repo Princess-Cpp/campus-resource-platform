@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -495,5 +496,56 @@ func TestDevelopmentStaffBindingDoesNotWritePublicRolesAndHonorsRevocation(t *te
 	code, _ = h.act(o.ID, "bound-dispatch", h.b, q)
 	if code != 403 && code != 404 {
 		t.Fatal("binding bypassed base-role revocation", code)
+	}
+}
+
+func TestUrgentDispatchReviewPersistsAndReplays(t *testing.T) {
+	h := setup(t)
+	dispatcher := h.staff("workorder.dispatch", "A楼")
+	outside := h.staff("workorder.dispatch", "B楼")
+	worker := h.staff("workorder.repair", "A楼")
+	for _, decision := range []struct{ action, severity string }{{"CONFIRM_URGENCY", "URGENT"}, {"DOWNGRADE_URGENCY", "NORMAL"}} {
+		t.Run(decision.action, func(t *testing.T) {
+			q := input()
+			q.Severity = "URGENT"
+			code, raw := h.request("POST", "/workorders", maintenance.ID(), h.a, q)
+			if code != 201 {
+				t.Fatalf("report %d %s", code, raw)
+			}
+			order := decode[maintenance.Order](t, raw)
+			if code, _ := h.act(order.ID, maintenance.ID(), dispatcher, action("ASSIGN", order.Version, worker.Principal.ID)); code != 409 {
+				t.Fatalf("unreviewed dispatch: %d", code)
+			}
+			review := action(decision.action, order.Version, "")
+			for _, actor := range []identity.Session{h.a, outside} {
+				if code, _ := h.act(order.ID, maintenance.ID(), actor, review); code != 403 && code != 404 {
+					t.Fatalf("unauthorized review: %d", code)
+				}
+			}
+			key := maintenance.ID()
+			for i := 0; i < 2; i++ {
+				code, raw = h.act(order.ID, key, dispatcher, review)
+				if code != 200 {
+					t.Fatalf("review %d %s", code, raw)
+				}
+				got := decode[maintenance.Order](t, raw)
+				if got.ReviewedSeverity != decision.severity || got.Severity != "URGENT" || got.Version != order.Version+1 || got.State != order.State || got.StageNumber != order.StageNumber || !got.DeadlineAt.Equal(*order.DeadlineAt) || got.Operation != nil {
+					t.Fatalf("review changed dispatch or timing: %+v", got)
+				}
+			}
+			code, raw = h.request("GET", "/workorders/"+order.ID, "", dispatcher, nil)
+			detail := decode[maintenance.Detail](t, raw)
+			if code != 200 || len(detail.Timeline) != 2 || detail.Timeline[1].Action != decision.action || detail.Timeline[1].ActorID != dispatcher.Principal.ID || detail.Timeline[1].At.IsZero() || !slices.Contains(detail.AllowedActions, "ASSIGN") || slices.Contains(detail.AllowedActions, decision.action) {
+				t.Fatalf("review not persisted: %+v", detail)
+			}
+			if code, _ = h.act(order.ID, maintenance.ID(), dispatcher, action(decision.action, detail.Version, "")); code != 409 {
+				t.Fatalf("second review: %d", code)
+			}
+			h.assigned(detail.Order, dispatcher, worker)
+		})
+	}
+	normal := h.report()
+	if code, _ := h.act(normal.ID, maintenance.ID(), dispatcher, action("CONFIRM_URGENCY", normal.Version, "")); code != 409 {
+		t.Fatalf("ordinary order review: %d", code)
 	}
 }

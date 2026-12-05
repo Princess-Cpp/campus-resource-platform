@@ -1635,6 +1635,14 @@
           "acceptanceSeconds": {
             "type": "number",
             "minimum": 0
+          },
+          "reviewedSeverity": {
+            "type": "string",
+            "enum": [
+              "URGENT",
+              "NORMAL"
+            ],
+            "description": "Dispatch review of the original URGENT report. Omitted for unreviewed and ordinary orders. Actor and time appear in the timeline."
           }
         },
         "required": [
@@ -1799,7 +1807,9 @@
                 "REJECT_ACCEPTANCE",
                 "APPROVE_ACCEPTANCE",
                 "RETRY_RESOURCE",
-                "EVALUATE"
+                "EVALUATE",
+                "CONFIRM_URGENCY",
+                "DOWNGRADE_URGENCY"
               ]
             }
           },
@@ -1844,6 +1854,14 @@
           "acceptanceSeconds": {
             "type": "number",
             "minimum": 0
+          },
+          "reviewedSeverity": {
+            "type": "string",
+            "enum": [
+              "URGENT",
+              "NORMAL"
+            ],
+            "description": "Dispatch review of the original URGENT report. Omitted for unreviewed and ordinary orders. Actor and time appear in the timeline."
           }
         },
         "required": [
@@ -1963,7 +1981,9 @@
               "REJECT_ACCEPTANCE",
               "APPROVE_ACCEPTANCE",
               "RETRY_RESOURCE",
-              "EVALUATE"
+              "EVALUATE",
+              "CONFIRM_URGENCY",
+              "DOWNGRADE_URGENCY"
             ]
           },
           "expectedVersion": {
@@ -1989,7 +2009,7 @@
           "expectedVersion"
         ],
         "additionalProperties": false,
-        "description": "ASSIGN requires assigneeId and a nonblank comment. FINISH and REJECT_ACCEPTANCE require a nonblank comment. Other actions omit assigneeId. First execution checks expectedVersion; replay reuses identical input/key and current authority. START/APPROVE_ACCEPTANCE queue resource operations; RETRY_RESOURCE resumes a PAUSED unknown operation with its original operation ID. For a terminal FAILED RELEASE_SOURCE with VERSION_CONFLICT, it requires a nonblank comment and current independent acceptor authority, queries the existing M1 sources HTTP endpoint before the transaction, checks the exact M3 business ID/room, and queues a new release operation with a greater source version. The failed operation remains immutable; other terminal errors remain blocked. EVALUATE requires score (integer 1..5), optional comment <=500 characters, completed owner-only order within its saved evaluation window. Other actions do not accept a score value. Same-key committed rating replays even after expiry; it never changes resources."
+        "description": "ASSIGN requires assigneeId and a nonblank comment. FINISH and REJECT_ACCEPTANCE require a nonblank comment. Other actions omit assigneeId. First execution checks expectedVersion; replay reuses identical input/key and current authority. START/APPROVE_ACCEPTANCE queue resource operations; RETRY_RESOURCE resumes a PAUSED unknown operation with its original operation ID. For a terminal FAILED RELEASE_SOURCE with VERSION_CONFLICT, it requires a nonblank comment and current independent acceptor authority, queries the existing M1 sources HTTP endpoint before the transaction, checks the exact M3 business ID/room, and queues a new release operation with a greater source version. The failed operation remains immutable; other terminal errors remain blocked. EVALUATE requires score (integer 1..5), optional comment <=500 characters, completed owner-only order within its saved evaluation window. Other actions do not accept a score value. Same-key committed rating replays even after expiry; it never changes resources. CONFIRM_URGENCY and DOWNGRADE_URGENCY are single-use, area-scoped dispatcher actions on an open URGENT report with idle resource operations. First assignment of an urgent report requires review."
       },
       "Worker": {
         "type": "object",

@@ -34,6 +34,10 @@ type NotificationPage struct {
 // details are deliberately absent; the detail endpoint rechecks current access.
 func notificationSummary(kind string) string {
 	switch kind {
+	case "WORKORDER_CONFIRM_URGENCY":
+		return "调度员已将报修复核为紧急"
+	case "WORKORDER_DOWNGRADE_URGENCY":
+		return "调度员已将报修复核为一般"
 	case "WORKORDER_REPORTED":
 		return "报修已登记"
 	case "WORKORDER_ASSIGNED":

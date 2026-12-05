@@ -25,6 +25,7 @@ class DeliveryGateTests(unittest.TestCase):
         self.assertEqual(r['subPassed'],1)
     def test_dsn_not_echoed_and_business_database_rejected(self):
         env={k:'user:private-password@tcp(127.0.0.1:13316)/'+v+'?parseTime=true' for k,v in check.DATABASES.items()}
+        env['M3_E2E_SEED_PASSWORD']='fictional-test-password'
         self.assertEqual(check.preflight(env),[])
         env['M3_TEST_DSN']='user:private-password@tcp(127.0.0.1:13306)/campus_m3_alignment_dev?parseTime=true'
         errors=check.preflight(env)

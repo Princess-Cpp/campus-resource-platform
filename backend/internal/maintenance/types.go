@@ -69,6 +69,7 @@ type Evaluation struct {
 	At      time.Time `json:"at"`
 }
 type Order struct {
+	ReviewedSeverity     string            `json:"reviewedSeverity,omitempty"`
 	Evaluation           *Evaluation       `json:"evaluation,omitempty"`
 	EvaluationDeadlineAt *time.Time        `json:"evaluationDeadlineAt,omitempty"`
 	StageNumber          int64             `json:"stageNumber"`
@@ -159,7 +160,7 @@ func New(db *sql.DB, catalog Catalog, events Events) *Service {
 	return &Service{DB: db, Catalog: catalog, Events: events, Now: time.Now}
 }
 func dto(o domain.Order, seatLabel string, name ...string) Order {
-	result := Order{ID: o.ID, ReporterID: o.ReporterID, RoomID: o.RoomID, RoomName: o.RoomName, Area: o.Area, SeatID: o.SeatID, SeatLabel: seatLabel, Category: o.Category, Description: o.Description, Severity: o.Severity, State: o.State, SyncState: o.Sync, Version: o.Version, CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt, AssigneeID: o.AssigneeID}
+	result := Order{ID: o.ID, ReporterID: o.ReporterID, RoomID: o.RoomID, RoomName: o.RoomName, Area: o.Area, SeatID: o.SeatID, SeatLabel: seatLabel, Category: o.Category, Description: o.Description, Severity: o.Severity, ReviewedSeverity: o.ReviewedSeverity, State: o.State, SyncState: o.Sync, Version: o.Version, CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt, AssigneeID: o.AssigneeID}
 	result.Result, result.LastResourceError = o.Result, o.LastResourceError
 	result.StageNumber, result.Escalated, result.PolicyVersion = o.Stage.Number, o.Stage.Escalated, o.Policy.Version
 	result.RepairSeconds, result.AcceptanceSeconds = o.RepairElapsed.Seconds(), o.AcceptanceElapsed.Seconds()

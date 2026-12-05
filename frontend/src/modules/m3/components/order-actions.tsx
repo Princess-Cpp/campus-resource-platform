@@ -34,6 +34,13 @@ export function OrderActions({ gateway, actorId, order, changed }: { gateway:Act
   {!controller ? <ErrorBox error={new Error("浏览器会话存储不可用，请允许后刷新；当前不会发送处理请求")} /> : controller.problem ? <ErrorBox error={controller.problem} /> : <>
    {error!==undefined && <div className="space-y-2"><ErrorBox error={error}/><Button variant="outline" onClick={changed}>刷新工单</Button></div>}
    {pending ? <Alert><AlertTitle>上次操作结果尚待核对</AlertTitle><AlertDescription>已保留上次处理内容，请重试原操作。核对期间不能改派给其他人或换成另一动作。</AlertDescription><Button disabled={busy} className="mt-3" onClick={()=>send(pending.action)}>{busy?"正在核对…":"重试原操作"}</Button></Alert> : <>
+    {allowed.includes("CONFIRM_URGENCY") && <div className="space-y-2">
+     <h3 className="text-sm font-medium">紧急程度复核</h3>
+     <div className="flex gap-2">
+      <Button disabled={busy} onClick={()=>send("CONFIRM_URGENCY")}>确认为紧急</Button>
+      <Button variant="outline" disabled={busy} onClick={()=>send("DOWNGRADE_URGENCY")}>改判为一般</Button>
+     </div>
+    </div>}
     {canAssign && <Field><FieldLabel htmlFor="m3-assignee">维修人员</FieldLabel><select id="m3-assignee" className={selectClass} value={assignee} disabled={busy||workers.loading||!!workers.error} onChange={e=>setAssignee(e.target.value)}><option value="">请选择维修人员</option>{eligible.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
      {workers.loading?<p className="text-sm text-muted-foreground">正在核对可派人员…</p>:workers.error!==undefined?<><ErrorBox error={workers.error}/><Button variant="outline" onClick={workers.reload}>重新加载人员</Button></>:!eligible.length?<p className="text-sm text-muted-foreground">当前没有其他可派维修人员，请联系物业主管协调。工单状态保持不变。</p>:null}
     </Field>}

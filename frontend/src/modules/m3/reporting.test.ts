@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { normalizeReport, queryDates, ReportSubmission, statusText, validateReport } from "./reporting.ts"
+import { normalizeReport, queryDates, ReportSubmission, statusText, urgencyLabel, validateReport } from "./reporting.ts"
 import { createPreviewGateway } from "./dev/gateway.ts"
 import type { ReportInput, Room } from "./types.ts"
 
@@ -108,4 +108,12 @@ test("pending resource state never appears as completed or fully restored", () =
   assert.equal(statusText({ state: "AWAITING_ACCEPTANCE", syncState: "PENDING" }), "恢复处理中")
   assert.equal(statusText({ state: "COMPLETED", syncState: "UNKNOWN" }), "状态待核对")
   assert.equal(statusText({ state: "COMPLETED", syncState: "IDLE" }), "已完成")
+})
+
+test("urgency labels retain the original report and distinguish historical unreviewed orders", () => {
+  assert.equal(urgencyLabel({severity:"URGENT",state:"REPORTED"}), "紧急（待复核）")
+  assert.equal(urgencyLabel({severity:"URGENT",state:"COMPLETED"}), "上报紧急（未复核）")
+  assert.equal(urgencyLabel({severity:"URGENT",state:"ASSIGNED",reviewedSeverity:"NORMAL"}), "已复核为一般")
+  assert.equal(urgencyLabel({severity:"URGENT",state:"IN_PROGRESS",reviewedSeverity:"URGENT"}), "已复核为紧急")
+  assert.equal(urgencyLabel({severity:"NORMAL",state:"REPORTED"}), "一般")
 })

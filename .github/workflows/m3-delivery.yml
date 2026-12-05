@@ -1,0 +1,52 @@
+name: M3 delivery
+on:
+  pull_request:
+    branches: [main, codex/m3-review-fixes]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '25.6.1'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare browser
+        working-directory: frontend
+        run: |
+          npm ci --no-fund --no-audit
+          npx --no-install playwright-core install --with-deps chromium
+      - name: Prepare disposable MySQL databases
+        shell: bash
+        run: |
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
+          seed=$(openssl rand -hex 24)
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          echo "::add-mask::$seed"
+          docker run -d --name m3-mysql -e MYSQL_ROOT_PASSWORD -e MYSQL_ROOT_HOST=% -p 127.0.0.1:13306:3306 mysql:8.4
+          for i in {1..90}; do
+            if docker exec -e MYSQL_PWD m3-mysql mysql -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          for group in M1 M2 M3 IDENTITY MIGRATION M3_E2E; do
+            database="campus_$(tr '[:upper:]' '[:lower:]' <<< "$group")_check"
+            docker exec -e MYSQL_PWD m3-mysql mysql -h127.0.0.1 -uroot -e "CREATE DATABASE $database CHARACTER SET utf8mb4"
+            printf '%s_TEST_DSN=root:%s@tcp(127.0.0.1:13306)/%s?parseTime=true&multiStatements=true\n' "$group" "$MYSQL_ROOT_PASSWORD" "$database" >> "$GITHUB_ENV"
+          done
+          echo "M3_E2E_SEED_PASSWORD=$seed" >> "$GITHUB_ENV"
+      - name: Run unit, packaging and three-module checks
+        run: |
+          python3 -m unittest discover -s scripts/tests -v
+          python3 scripts/check-m3-delivery.py

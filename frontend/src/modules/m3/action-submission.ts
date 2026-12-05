@@ -3,7 +3,7 @@ import type { ActionInput, ActionGateway, Order } from "./types.ts"
 type Pending = { key: string; input: ActionInput }
 export interface ActionStore { load(): Pending | undefined; save(value: Pending): void; clear(): void }
 function normalize(input: ActionInput): ActionInput {
- if (!["ASSIGN","ACCEPT_ASSIGNMENT","CANCEL","START","FINISH","REJECT_ACCEPTANCE","APPROVE_ACCEPTANCE","RETRY_RESOURCE","EVALUATE"].includes(input.action) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion<1) throw new Error("工单信息已变化，请刷新工单后重试")
+ if (!["CONFIRM_URGENCY","DOWNGRADE_URGENCY","ASSIGN","ACCEPT_ASSIGNMENT","CANCEL","START","FINISH","REJECT_ACCEPTANCE","APPROVE_ACCEPTANCE","RETRY_RESOURCE","EVALUATE"].includes(input.action) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion<1) throw new Error("工单信息已变化，请刷新工单后重试")
  if (input.action==="ASSIGN" && !input.assigneeId) throw new Error("请选择维修人员")
  if (input.action!=="ASSIGN" && input.assigneeId) throw new Error("处理信息与当前操作不符，请刷新工单后重试")
  if(input.action==="EVALUATE"?(!Number.isInteger(input.score)||input.score!<1||input.score!>5):input.score!==undefined)throw new Error("评价须为 1–5 的整数评分，其他操作不能携带评分")

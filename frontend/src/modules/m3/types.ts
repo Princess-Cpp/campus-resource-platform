@@ -11,7 +11,7 @@ export type Room = {
   seats: { id: string; label: string }[]
 }
 export type ReportInput = { roomId: string; seatId?: string; category: Category; description: string; severity: Severity }
-export type ActionName = "ASSIGN" | "ACCEPT_ASSIGNMENT" | "CANCEL" | "START" | "FINISH" | "REJECT_ACCEPTANCE" | "APPROVE_ACCEPTANCE" | "RETRY_RESOURCE" | "EVALUATE"
+export type ActionName = "CONFIRM_URGENCY" | "DOWNGRADE_URGENCY" | "ASSIGN" | "ACCEPT_ASSIGNMENT" | "CANCEL" | "START" | "FINISH" | "REJECT_ACCEPTANCE" | "APPROVE_ACCEPTANCE" | "RETRY_RESOURCE" | "EVALUATE"
 export type ActionInput = {action:ActionName;expectedVersion:number;assigneeId?:string;comment?:string;score?:number}
 export type Worker = {id:string;name:string}
 export interface ActionGateway {
@@ -20,6 +20,7 @@ export interface ActionGateway {
 }
 export type ListView = "mine" | "dispatch" | "assigned" | "acceptance"
 export type Order = ReportInput & {
+ reviewedSeverity?: Severity
  evaluation?:{score:number;comment:string;at:string}
  evaluationDeadlineAt?:string
  stageNumber?:number

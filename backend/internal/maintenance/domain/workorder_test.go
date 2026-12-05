@@ -341,3 +341,25 @@ func TestTransitionsDoNotMutateSharedInput(t *testing.T) {
 		t.Fatal("transition mutated input participants")
 	}
 }
+
+func TestUrgencyReviewOnHistoricalOrders(t *testing.T) {
+	// Legacy assigned snapshots have a reported severity and no review field.
+	o := assigned(t)
+	o.Severity = "URGENT"
+	cmd := Command{Action: "DOWNGRADE_URGENCY", ExpectedVersion: o.Version}
+	now := o.UpdatedAt.Add(time.Minute)
+	change, err := o.Apply(dispatcher(), Actor{}, cmd, now)
+	if err != nil || change.Order.ReviewedSeverity != "NORMAL" || change.Order.Severity != "URGENT" ||
+		change.Order.AssigneeID != o.AssigneeID || change.Order.Stage != o.Stage {
+		t.Fatalf("legacy review changed the assignment or deadline: %+v, %v", change, err)
+	}
+	if _, err = change.Order.Apply(dispatcher(), Actor{}, cmd, now); !errors.Is(err, ErrVersion) {
+		t.Fatalf("stale decision: %v", err)
+	}
+	for _, state := range []State{Cancelled, Completed} {
+		o.State = state
+		if _, err = o.Apply(dispatcher(), Actor{}, cmd, now); !errors.Is(err, ErrState) {
+			t.Fatalf("terminal %s reviewed: %v", state, err)
+		}
+	}
+}

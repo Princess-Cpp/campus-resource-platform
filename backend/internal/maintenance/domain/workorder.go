@@ -109,6 +109,7 @@ type Receipt struct {
 
 type Order struct {
 	ID, ReporterID, RoomID, RoomName, Area                   string
+	ReviewedSeverity                                         string `json:",omitempty"`
 	SeatID, Category, Description, Severity                  string
 	State                                                    State
 	Version                                                  int64
@@ -195,6 +196,11 @@ func (o Order) canRepair(a Actor) bool {
 	return a.Can("workorder.repair") && a.ID == o.AssigneeID && a.InArea(o.Area)
 }
 
+// A missing review also represents urgent reports saved before review existed.
+func (o Order) NeedsUrgencyReview() bool {
+	return o.Severity == "URGENT" && o.ReviewedSeverity == "" && o.State != Completed && o.State != Cancelled
+}
+
 // Apply validates one command. target is a current trusted directory lookup for
 // ASSIGN, not a client-provided role. SQL row locking/version checks remain required.
 func (o Order) Apply(a Actor, target Actor, q Command, now time.Time) (Change, error) {
@@ -217,11 +223,22 @@ func (o Order) Apply(a Actor, target Actor, q Command, now time.Time) (Change, e
 	n := o.clone()
 	now = now.UTC()
 	switch q.Action {
+	case "CONFIRM_URGENCY", "DOWNGRADE_URGENCY":
+		if !a.Can("workorder.dispatch") || !a.InArea(o.Area) {
+			return Change{}, ErrForbidden
+		}
+		if !o.NeedsUrgencyReview() {
+			return Change{}, ErrState
+		}
+		n.ReviewedSeverity = "URGENT"
+		if q.Action == "DOWNGRADE_URGENCY" {
+			n.ReviewedSeverity = "NORMAL"
+		}
 	case "ASSIGN":
 		if !a.Can("workorder.dispatch") || !a.InArea(o.Area) || !target.Can("workorder.repair") || !target.InArea(o.Area) {
 			return Change{}, ErrForbidden
 		}
-		if o.State != Reported && o.State != Assigned && o.State != InProgress {
+		if (o.State == Reported && o.NeedsUrgencyReview()) || (o.State != Reported && o.State != Assigned && o.State != InProgress) {
 			return Change{}, ErrState
 		}
 		if q.Comment == "" || target.ID == o.AssigneeID {

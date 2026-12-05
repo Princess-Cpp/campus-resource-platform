@@ -216,6 +216,10 @@ func listScope(a domain.Actor, view string) ([]string, []any, error) {
 }
 func timelineText(action string) string {
 	switch action {
+	case "CONFIRM_URGENCY":
+		return "调度员复核为紧急"
+	case "DOWNGRADE_URGENCY":
+		return "调度员复核为一般"
 	case "EVALUATE":
 		return "报修人已提交一次性评价"
 	case "ESCALATE":
