@@ -21,6 +21,7 @@ import (
 )
 
 type repairHarness struct {
+	serviceTokens map[string]string
 	*harness
 	m1        *httptest.Server
 	m1catalog *dev.Fixture
@@ -42,10 +43,15 @@ func setupRepair(t *testing.T) *repairHarness {
 		t.Fatal(e)
 	}
 	f.RoomsData = []booking.Room{{ID: "room-a", Name: "A101", Area: "A楼", Active: true, OpenHour: 8, CloseHour: 22, Seats: []booking.Seat{{ID: "seat-a", Label: "A01", Active: true}}}}
+	// Service identities are supplied at startup in the integrated application.
+	tokens := map[string]string{"M2": maintenance.ID(), "M3": maintenance.ID()}
+	for module, token := range tokens {
+		f.Tokens[token] = booking.Actor{ID: module + "-test", Service: module}
+	}
 	s := booking.New(h.db, f, []byte("test-only-resource-secret-at-least32"))
 	s.Now = func() time.Time { return h.service.Now() }
 	router := s.Router(f.Auth)
-	r := &repairHarness{harness: h, m1catalog: f}
+	r := &repairHarness{harness: h, m1catalog: f, serviceTokens: tokens}
 	r.m1 = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Cookie") != "" {
 			t.Error("service request must not forward browser cookies")
@@ -93,7 +99,7 @@ func setupRepair(t *testing.T) *repairHarness {
 		w.Write(out.Body.Bytes())
 	}))
 	t.Cleanup(r.m1.Close)
-	r.resource, e = maintenance.NewHTTPResources(r.m1.URL, "m3-service")
+	r.resource, e = maintenance.NewHTTPResources(r.m1.URL, tokens["M3"])
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -161,7 +167,7 @@ func (r *repairHarness) available() bool {
 }
 func (r *repairHarness) sourceActive(module, business string) bool {
 	r.t.Helper()
-	code, raw := r.m1call("GET", "/internal/resources/sources", map[string]string{"M2": "m2-service", "M3": "m3-service"}[module], "", nil)
+	code, raw := r.m1call("GET", "/internal/resources/sources", r.serviceTokens[module], "", nil)
 	if code != 200 {
 		r.t.Fatalf("sources %d %s", code, raw)
 	}
@@ -188,7 +194,7 @@ func (r *repairHarness) extraSource(module, id string, version int64) {
 		op.EndAt = &end
 		op.DeadlineAt = &deadline
 	}
-	code, raw := r.m1call("POST", "/internal/resources/operations", map[string]string{"M2": "m2-service", "M3": "m3-service"}[module], op.OperationID, op)
+	code, raw := r.m1call("POST", "/internal/resources/operations", r.serviceTokens[module], op.OperationID, op)
 	if code != 200 {
 		r.t.Fatalf("extra source %d %s", code, raw)
 	}
