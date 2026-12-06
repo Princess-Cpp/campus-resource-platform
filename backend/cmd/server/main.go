@@ -128,10 +128,17 @@ func main() {
 	go func() {
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
-		for range t.C {
+		run := func() {
 			if e := s.Tick(ctx); e != nil {
 				log.Printf("M1 task retry: %v", e)
 			}
+			if e := s.DeliverMaintenanceImpacts(ctx); e != nil {
+				log.Printf("M1 maintenance impact delivery: %v", e)
+			}
+		}
+		run() // Drain persisted work after startup or restart.
+		for range t.C {
+			run()
 		}
 	}()
 	addr := os.Getenv("LISTEN_ADDR")
@@ -141,3 +148,4 @@ func main() {
 	log.Printf("M1 development server on %s", addr)
 	log.Fatal((&http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 }
+
