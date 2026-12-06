@@ -26,7 +26,12 @@ func TestInterruptedMigrationResumesAndRejectsMismatch(t *testing.T) {
 		t.Fatal("isolated campus_migration_check required")
 	}
 	ctx := context.Background()
-	clean := func() {
+	clean := func(t *testing.T) {
+		t.Helper()
+		// Remove the child before its referenced room table in the isolated schema.
+		if _, err := db.Exec("DROP TABLE IF EXISTS d_catalog_seats"); err != nil {
+			t.Fatal(err)
+		}
 		rows, err := db.Query("SHOW TABLES")
 		if err != nil {
 			t.Fatal(err)
@@ -47,9 +52,9 @@ func TestInterruptedMigrationResumesAndRejectsMismatch(t *testing.T) {
 		}
 	}
 	// Simulate death after each DDL-containing migration, before recording version.
-	for _, version := range []string{"003", "004", "007", "010"} {
+	for _, version := range []string{"003", "004", "007", "010", "012", "013"} {
 		t.Run(version, func(t *testing.T) {
-			clean()
+			clean(t)
 			if err := Apply(ctx, db); err != nil {
 				t.Fatal(err)
 			}
@@ -66,7 +71,7 @@ func TestInterruptedMigrationResumesAndRejectsMismatch(t *testing.T) {
 		})
 	}
 	t.Run("partial007", func(t *testing.T) {
-		clean()
+		clean(t)
 		entries, _ := files.ReadDir(".")
 		for _, entry := range entries {
 			if !strings.HasSuffix(entry.Name(), ".sql") {

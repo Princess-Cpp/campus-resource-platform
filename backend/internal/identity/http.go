@@ -165,7 +165,9 @@ func rejectCrossSiteAuth(c *gin.Context) error {
 func (h *HTTP) CSRFMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead || c.Request.Method == http.MethodOptions ||
-			c.Request.URL.Path == "/api/v1/auth/login" || c.Request.URL.Path == "/api/v1/auth/register" {
+			c.Request.URL.Path == "/api/v1/auth/login" || c.Request.URL.Path == "/api/v1/auth/register" ||
+			// The internal receiver authenticates its separate service credential and rejects cookies.
+			c.Request.URL.Path == "/api/v1/internal/m2/maintenance-impacts" {
 			c.Next()
 			return
 		}

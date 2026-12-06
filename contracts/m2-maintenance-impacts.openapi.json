@@ -1,0 +1,157 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "M2 维修影响事件接收（v1 候选）",
+    "version": "1.0.0",
+    "description": "与 PR #15 的 resource-maintenance 契约兼容。仅描述 M2 消费端，跨组评审尚未记录。"
+  },
+  "paths": {
+    "/api/v1/internal/m2/maintenance-impacts": {
+      "post": {
+        "operationId": "receiveMaintenanceImpact",
+        "security": [
+          {
+            "M1ImpactBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceImpact"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "持久化接收；同 ID 同载荷重放返回相同回执。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "eventId",
+                        "status"
+                      ],
+                      "properties": {
+                        "eventId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACCEPTED"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "非法事件或 JSON（最大16KiB）。"
+          },
+          "401": {
+            "description": "非专用服务身份或携带 Cookie。"
+          },
+          "409": {
+            "description": "同 eventId 不同载荷。"
+          },
+          "500": {
+            "description": "未确认接收，原 eventId 重试。"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "M1ImpactBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "独立 M1_IMPACT_SERVICE_TOKEN，至少32字节；禁止 Cookie、浏览器凭证、M2/M3资源服务凭证。"
+      }
+    },
+    "schemas": {
+      "MaintenanceImpact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "roomId",
+          "sourceBusinessId",
+          "applicationId",
+          "type",
+          "sourceModule",
+          "sourceVersion",
+          "applicationSourceVersion",
+          "occurredAt"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          },
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sourceBusinessId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "applicationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ROOM_MAINTENANCE_STARTED"
+            ]
+          },
+          "sourceModule": {
+            "type": "string",
+            "enum": [
+              "M3"
+            ]
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "applicationSourceVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "description": "M1 阻塞事务快照中的精确 M2 活动来源及版本；仅 endAt > occurredAt。未来活动取消，已开始活动终止；迟到事件不扩大为房间范围取消。"
+      }
+    }
+  }
+}

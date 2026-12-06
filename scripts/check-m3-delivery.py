@@ -10,11 +10,13 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DATABASES = {'M1_TEST_DSN': 'campus_m1_check', 'M2_TEST_DSN': 'campus_m2_check',
+DATABASES = {'CATALOG_TEST_DSN': 'campus_catalog_check', 'M1_TEST_DSN': 'campus_m1_check', 'M2_TEST_DSN': 'campus_m2_check',
              'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check',
              'MIGRATION_TEST_DSN': 'campus_migration_check', 'M3_E2E_TEST_DSN': 'campus_m3_e2e_check'}
 PACKAGES = ('booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
-REQUIRED = {'TestUrgentDispatchReviewPersistsAndReplays', 'TestInterruptedMigrationResumesAndRejectsMismatch',
+REQUIRED = {'TestSQLCatalogResourceOperations', 'TestCatalogPersistsLifecycleAndScopesReporting',
+            'TestM2MaintenanceImpactHTTPReleaseAndReplay', 'TestStaffBindingRequiresCurrentBaseRole',
+            'TestUrgentDispatchReviewPersistsAndReplays', 'TestInterruptedMigrationResumesAndRejectsMismatch',
             'TestRepairHTTPFullLifecycleAndIndependentAcceptance',
             'TestRepairReleasePreservesOtherM3AndM2Sources',
             'TestRepairLostStartReplyRestartsWithSameOperation',

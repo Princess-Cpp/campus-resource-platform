@@ -1,6 +1,6 @@
 # 模块设计与集成总约定
 
-版本：0.2。状态：三组共同使用的设计初稿，待组内评审；不是已实现接口或已经通过的验收。前端 React + Vite、后端 Go + Gin、数据库 MySQL、同仓库单应用部署已由用户确认；D 分配、具体接口与业务参数仍为提案。
+版本：0.2。状态：三组共同使用的设计初稿，待组内评审；本文不是接口验收结论，部分接口已在代码中实现。前端 React + Vite、后端 Go + Gin、数据库 MySQL、同仓库单应用部署已由用户确认；D 分配、具体接口与业务参数仍为提案。
 
 ## 1. 如何让三组和 AI 使用同一份约定
 
@@ -11,7 +11,7 @@
 | 原始课程要求 | [任务书 PDF](../source/Pj-任务书.pdf) | 保留原文，不把项目提案改写进去 |
 | 模块业务需求与验收 | [M1](../requirements/m1.md)、[M2](../requirements/m2.md)、[M3](../requirements/m3.md)、[D](../requirements/d.md) | 各组维护，涉及其他组时共同评审 |
 | 公共边界、接口与集成 | 本文 | 双方评审后同步版本、调用方和提供方 |
-| 正式机器可读接口 | 后续 contracts/ 中的 OpenAPI | 与本文同一变更维护；目前尚未建立 |
+| 正式机器可读接口 | [contracts/](../../contracts) 中的 OpenAPI | 与本文同一变更维护；已有身份和 M2 契约，资源契约待建立 |
 | 已确认业务决策 | [决策清单](../requirements/integration-and-decisions.md) | 填真实结论，不将提案当决定 |
 | 责任与协作流程 | [分工](../process/module-ownership.md)、[联调流程](../process/module-collaboration.md) | 与本文一致，不能口头改变负责人 |
 
@@ -64,7 +64,7 @@ React 页面 → Go/Gin HTTP API → 对应模块业务逻辑 → 模块仓储 �
 
 ## 4. 资源公开接口：M1 提供，M2/M3 调用
 
-路径和字段为共同评审提案，不声称服务已经运行。所有写操作在 /api/v1/internal/resources 下，不能被学生直接调用。可用性用户接口另按权限过滤。
+路径和字段为共同评审提案，尚未完成组内评审。所有写操作已实现在 /api/v1/internal/resources 下，不能被学生直接调用；可用性用户接口另按权限过滤。
 
 | 接口 | 作用 | 调用者 |
 | --- | --- | --- |
@@ -112,6 +112,8 @@ M1：RESERVED → CHECKED_IN → FINISHED；合法取消或维修/停用终止�
 每次写入记录来源、业务 ID、操作和 correlationId。M3/资源端产生 ROOM_MAINTENANCE_STARTED、ROOM_MAINTENANCE_ENDED 或 ROOM_DISABLED 影响事件，事件字段至少 eventId、roomId、sourceModule、sourceBusinessId、occurredAt、sourceVersion。建议事件按版本持久化，通过授权 HTTP 消费入口和接收回执投递，具体事件端点与顺序协议需双方另行评审并写入 OpenAPI。
 
 M1/M2 各自幂等处理自己记录，取消/终止并通知，不让 M3 写预约表。维修取消免违约；事件重复、乱序和延迟不能取消维修后重新建立的合法预约，接收方须结合资源当前版本与影响时间范围核对，不能按 roomId 无条件取消所有记录。
+
+#14 的 M2 工作分支已有 [STARTED v1 接收候选契约](../../contracts/m2-maintenance-impacts.openapi.json)及 [D-02 SQL 目录说明](../implementation/m2-issue-14.md)。候选接口仍待组内确认，自动投递与三个模块的联合验收单独跟踪。
 
 ## 6. D 接入约定
 

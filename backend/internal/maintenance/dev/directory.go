@@ -28,9 +28,10 @@ func (d *Directory) Recipient(ctx context.Context, id string) (domain.Actor, err
 // StaffBinding is local development policy for explicitly provisioned user IDs.
 // No school-number pattern, registration input or browser field grants roles.
 type StaffBinding struct {
-	UserID      string   `json:"userId"`
-	Permissions []string `json:"permissions"`
-	Areas       []string `json:"areas"`
+	RequiredRole string   `json:"requiredRole,omitempty"`
+	UserID       string   `json:"userId"`
+	Permissions  []string `json:"permissions"`
+	Areas        []string `json:"areas"`
 }
 type Directory struct {
 	Store            *identity.Store
@@ -72,15 +73,17 @@ func LoadStaff(path string) ([]StaffBinding, error) {
 func (d *Directory) actor(p identity.Principal) domain.Actor {
 	a := domain.Actor{ID: p.ID, Enabled: true, Department: p.Department, Permissions: append([]string{}, p.Permissions...), Areas: append([]string{}, p.Areas...)}
 	// Current base role remains mandatory, so revocation is not bypassed by a binding.
-	if slices.Contains(p.Roles, "student") {
-		if d.StudentReporting && !a.Can("workorder.report") {
-			a.Permissions = append(a.Permissions, "workorder.report")
+	if d.StudentReporting && slices.Contains(p.Roles, "student") && !a.Can("workorder.report") {
+		a.Permissions = append(a.Permissions, "workorder.report")
+	}
+	for _, binding := range d.Staff {
+		role := binding.RequiredRole
+		if role == "" {
+			role = "student"
 		}
-		for _, b := range d.Staff {
-			if b.UserID == p.ID {
-				a.Permissions = append(a.Permissions, b.Permissions...)
-				a.Areas = append(a.Areas, b.Areas...)
-			}
+		if binding.UserID == p.ID && slices.Contains(p.Roles, role) {
+			a.Permissions = append(a.Permissions, binding.Permissions...)
+			a.Areas = append(a.Areas, binding.Areas...)
 		}
 	}
 	return a

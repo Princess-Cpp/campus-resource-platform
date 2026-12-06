@@ -30,15 +30,35 @@ type Seat struct {
 	Active bool   `json:"active"`
 }
 type Room struct {
-	Status     string `json:"status,omitempty"`
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Area       string `json:"area"`
 	Department string `json:"department"`
 	Active     bool   `json:"active"`
+	Status     string `json:"status,omitempty"`
 	OpenHour   int    `json:"openHour"`
 	CloseHour  int    `json:"closeHour"`
 	Seats      []Seat `json:"seats"`
+}
+
+// Status is authoritative when supplied by D-02. Active is retained for
+// existing catalogs and must agree with an explicit status.
+func (r Room) State() string {
+	if r.Status == "" {
+		if r.Active {
+			return "ACTIVE"
+		}
+		return "UNKNOWN"
+	}
+	if (r.Status == "ACTIVE") != r.Active {
+		return "UNKNOWN"
+	}
+	switch r.Status {
+	case "ACTIVE", "DISABLED", "RETIRED":
+		return r.Status
+	default:
+		return "UNKNOWN"
+	}
 }
 
 // Implemented by M2's master-data module. Updates must use WithRoomLock and
@@ -105,15 +125,4 @@ type Service struct {
 func New(db *sql.DB, c Catalog, secret []byte) *Service {
 	zone, _ := time.LoadLocation("Asia/Shanghai")
 	return &Service{DB: db, Catalog: c, Now: time.Now, CodeSecret: secret, Zone: zone}
-}
-
-// Empty legacy false is intentionally not interpreted as DISABLED.
-func (r Room) Lifecycle() string {
-	if r.Status != "" {
-		return r.Status
-	}
-	if r.Active {
-		return "ACTIVE"
-	}
-	return "UNKNOWN"
 }

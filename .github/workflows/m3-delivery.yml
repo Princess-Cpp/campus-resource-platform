@@ -1,7 +1,9 @@
 name: M3 delivery
 on:
   pull_request:
-    branches: [main, codex/m3-review-fixes]
+    branches: [main, codex/m3-review-fixes, integration/m1-m2-m3]
+  push:
+    branches: [integration/m1-m2-m3]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +42,7 @@ jobs:
             if docker exec -e MYSQL_PWD m3-mysql mysql -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          for group in M1 M2 M3 IDENTITY MIGRATION M3_E2E; do
+          for group in CATALOG M1 M2 M3 IDENTITY MIGRATION M3_E2E; do
             database="campus_$(tr '[:upper:]' '[:lower:]' <<< "$group")_check"
             docker exec -e MYSQL_PWD m3-mysql mysql -h127.0.0.1 -uroot -e "CREATE DATABASE $database CHARACTER SET utf8mb4"
             printf '%s_TEST_DSN=root:%s@tcp(127.0.0.1:13306)/%s?parseTime=true&multiStatements=true\n' "$group" "$MYSQL_ROOT_PASSWORD" "$database" >> "$GITHUB_ENV"

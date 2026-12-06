@@ -12,7 +12,7 @@
 
 验收计划：后端真实 MySQL + HTTP 覆盖创建/幂等、权限/数据范围、自审批/跳级、版本竞争、冲突、释放来源、到期和响应丢失后的重启恢复；关键权限或回执规则故意破坏后确认测试失败再恢复。前端仅构建检查，UI 和点击操作由用户人工验收，不编写或运行前端自动化测试。
 
-本轮实现与验证结果见下节；前端人工验收仍待完成。外部通知投递、正式身份/主数据、M3 维修影响接入、审批人重派和完整资源对账继续跟踪，不声明完成。
+本轮实现与验证结果见下节；前端人工验收仍待完成。外部通知投递、正式空间主数据、M3 维修影响接入、审批人重派和完整资源对账继续跟踪，不声明完成。
 
 ## 本轮实际结果（2026-10-14）
 
@@ -28,7 +28,7 @@
 
 ## 运行与人工验收
 
-预览使用独立数据库 campus_m2_preview，后端 127.0.0.1:8081，Vite 127.0.0.1:5175；不会复用此前 M1 验证库。正式重启时，先创建独立 MySQL 空库（schema 由迁移入口执行），配置 MYSQL_DSN（包含 parseTime=true）、至少 32 字节 M1_CODE_SECRET 和至少 10 字节的本地 AUTH_DEV_PASSWORD，然后执行 `scripts/dev-m2.sh`。另开终端执行：
+预览使用独立数据库 campus_m2_preview，后端 127.0.0.1:8081，Vite 127.0.0.1:5175；不会复用此前 M1 验证库。正式重启时，先复制 `.env.example` 为 `.env` 并填入数据库密码，创建独立 MySQL 空库（schema 由迁移入口执行），再配置 MYSQL_DSN（包含 parseTime=true）、至少 32 字节 M1_CODE_SECRET、至少 32 字节 M2_SERVICE_TOKEN 和至少 10 字节的本地 AUTH_DEV_PASSWORD，然后执行 `scripts/dev-m2.sh`。另开终端执行：
 
 ```sh
 cd frontend
@@ -36,13 +36,15 @@ npm ci
 VITE_BACKEND_URL=http://127.0.0.1:8081 npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 ```
 
-M2_ENABLED 默认关闭，避免改变已有 M1 启动配置；dev-m2.sh 显式打开。M2_RESOURCE_URL 与 LISTEN_ADDR 必须对应，M2_SERVICE_TOKEN 由环境传入（脚本仅默认公开开发 fixture 标识）。新迁移沿用已有迁移锁和校验表，并按文件名顺序执行；001 文件内容未改动。
+M2_ENABLED 默认关闭，避免改变已有 M1 启动配置；dev-m2.sh 显式打开。M2_RESOURCE_URL 与 LISTEN_ADDR 必须对应，M2_SERVICE_TOKEN 必须由环境传入，脚本不再提供默认值，服务端也会拒绝短于 32 字节的令牌。新迁移沿用已有迁移锁和校验表，并按文件名顺序执行；001 文件内容未改动。
 
 学生可使用任意学工号和姓名注册并提交、查询本人申请；审批和运营账号使用 `AUTH_DEV_PASSWORD` 登录：`DEV-DEP-001` 处理 CS 院系第一步，`DEV-VENUE-001` 处理 A楼最终批准/开始后紧急终止，`DEV-OP-001` 查看 A楼聚合统计。用真实表单提交未来整点申请，再退出并登录两名审批人，最后回申请人查看/撤销。最终批准与撤销后等待约 2 秒或刷新详情，确认状态由“确认中”收敛。统计对学生拒绝访问属于预期行为。
 
 可修改 dev-fixture.json 的 m2Policy 后重启服务调整未来申请的政策，旧申请保留快照。当前 M1 可用性查询有 4 小时限制，M2 开发配置 maxHours 仅支持 1–4；更长时段需共同扩展资源查询契约。没有可用座位的教室目前不会出现在结果中；不能据此宣称覆盖无座位教室的完整场地模型。
 
 ## 剩余工作与评审边界
+
+#14 后续实现、验证证据及剩余范围以 [空间目录与维修影响接收](m2-issue-14.md) 为准。以下保留最初 M2 开发时的边界。
 
 - D-01 已接入 SQL 用户、登录、会话与当前 RBAC，但角色管理 UI、授权审计和完整角色集合仍未交付；D-02 主数据和参数管理仍是开发 fixture。公开 M2 API 初稿在 contracts/m2.openapi.json，需组内评审。
 - 通过现有 M1 v1 availability / operations / operations/{id} HTTP 接口，按当前字段解码回执并检查 operationId/sourceModule/sourceBusinessId/sourceVersion。没有直接读写 M1 业务表；测试中读库仅作为验收断言。现有资源契约仍需 M1/M2 共同评审，不虚构批准记录。

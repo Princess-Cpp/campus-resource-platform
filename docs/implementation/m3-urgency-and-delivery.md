@@ -10,10 +10,11 @@
 
 ## 复跑
 
-准备 Go 1.27、Node、npm、Python 3 和 MySQL 8.4。建立以下六个专用测试库，以有迁移权限的测试账号配置 DSN。测试会使用虚构数据，业务测试会清理自己的隔离库。每套测试库同时供一个验收进程使用。
+准备 Go 1.27、Node、npm、Python 3 和 MySQL 8.4。建立以下七个专用测试库，以有迁移权限的测试账号配置 DSN。测试会使用虚构数据，业务测试会清理自己的隔离库。每套测试库同时供一个验收进程使用。
 
 | 环境变量 | 数据库 |
 | --- | --- |
+| CATALOG_TEST_DSN | campus_catalog_check |
 | M1_TEST_DSN | campus_m1_check |
 | M2_TEST_DSN | campus_m2_check |
 | IDENTITY_TEST_DSN | campus_identity_check |

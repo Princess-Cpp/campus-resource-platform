@@ -3,6 +3,7 @@ package main
 import (
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/classroom"
+	"campus-resource-platform/backend/internal/common/catalog"
 	"campus-resource-platform/backend/internal/dev"
 	"campus-resource-platform/backend/internal/identity"
 	"campus-resource-platform/backend/migrations"
@@ -25,7 +26,7 @@ var web embed.FS
 
 func main() {
 	if os.Getenv("M1_DEV_MODE") != "true" {
-		log.Fatal("M1_DEV_MODE=true is required until M2 identity/catalog is integrated")
+		log.Fatal("M1_DEV_MODE=true is required until D-02 catalog is integrated")
 	}
 	secret := os.Getenv("M1_CODE_SECRET")
 	if len(secret) < 32 {
@@ -34,6 +35,24 @@ func main() {
 	f, e := dev.Load(os.Getenv("M1_DEV_FIXTURE"))
 	if e != nil {
 		log.Fatal(e)
+	}
+	for _, service := range []struct {
+		env, id, module string
+	}{
+		{"M2_SERVICE_TOKEN", "m2-service", "M2"},
+		{"M3_SERVICE_TOKEN", "m3-service", "M3"},
+	} {
+		token := os.Getenv(service.env)
+		if token == "" {
+			continue
+		}
+		if len(token) < 32 {
+			log.Fatalf("%s must contain at least 32 bytes", service.env)
+		}
+		if _, exists := f.Tokens[token]; exists {
+			log.Fatalf("%s must not reuse a dev fixture token", service.env)
+		}
+		f.Tokens[token] = booking.Actor{ID: service.id, Service: service.module}
 	}
 	db, e := sql.Open("mysql", os.Getenv("MYSQL_DSN"))
 	if e != nil {
@@ -59,13 +78,24 @@ func main() {
 		}
 	}
 	identityHTTP := &identity.HTTP{Store: identityStore}
-	s := booking.New(db, f, []byte(secret))
+	m2Enabled := os.Getenv("M2_ENABLED") == "true"
+	catalogStore := catalog.Store{DB: db}
+	var bookingCatalog booking.Catalog = f
+	if m2Enabled {
+		if os.Getenv("M2_CATALOG_DEV_SEED") == "true" {
+			if err := dev.SeedCatalogDevelopment(ctx, catalogStore); err != nil {
+				log.Fatal(err)
+			}
+		}
+		bookingCatalog = m1Catalog{store: catalogStore}
+	}
+	s := booking.New(db, bookingCatalog, []byte(secret))
 	r := s.Router(bookingAuthenticate(identityStore, f), identityHTTP.CSRFMiddleware())
 	identityHTTP.Register(r)
 	if e = registerMaintenance(r, db, identityStore); e != nil {
 		log.Fatal(e)
 	}
-	if os.Getenv("M2_ENABLED") == "true" {
+	if m2Enabled {
 		fixtureDirectory, err := dev.LoadClassroom(os.Getenv("M1_DEV_FIXTURE"))
 		if err != nil {
 			log.Fatal(err)
@@ -74,16 +104,17 @@ func main() {
 		if base == "" || token == "" {
 			log.Fatal("M2_RESOURCE_URL and M2_SERVICE_TOKEN are required")
 		}
-		directory := &classroomDirectory{identity: identityStore, fixture: fixtureDirectory}
+		directory := &classroomDirectory{identity: identityStore, catalog: catalogStore}
 		classroomService := classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
 		classroomService.Policy = fixtureDirectory.Policy
 		classroomService.Register(r)
-		if os.Getenv("M3_ENABLED") == "true" {
-			impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN")
+		if impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN"); impactToken != "" || os.Getenv("M3_ENABLED") == "true" {
 			if impactToken == os.Getenv("M2_SERVICE_TOKEN") || impactToken == os.Getenv("M3_SERVICE_TOKEN") {
 				log.Fatal("impact delivery token must be separate from resource service tokens")
 			}
-			if _, exists := f.Tokens[impactToken]; exists {
+			_, fixtureToken := f.Tokens[impactToken]
+			_, classroomToken := fixtureDirectory.Tokens[impactToken]
+			if fixtureToken || classroomToken {
 				log.Fatal("impact delivery token must not reuse fixture credentials")
 			}
 			if e = classroomService.RegisterMaintenanceImpacts(r, impactToken); e != nil {
@@ -148,4 +179,3 @@ func main() {
 	log.Printf("M1 development server on %s", addr)
 	log.Fatal((&http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 }
-

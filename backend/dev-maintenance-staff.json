@@ -1,0 +1,32 @@
+[
+  {
+    "userId": "operator-1",
+    "areas": [
+      "A楼"
+    ],
+    "permissions": [
+      "workorder.dispatch"
+    ],
+    "requiredRole": "operator"
+  },
+  {
+    "userId": "department-1",
+    "areas": [
+      "A楼"
+    ],
+    "permissions": [
+      "workorder.repair"
+    ],
+    "requiredRole": "department_approver"
+  },
+  {
+    "userId": "venue-1",
+    "areas": [
+      "A楼"
+    ],
+    "permissions": [
+      "workorder.accept"
+    ],
+    "requiredRole": "venue_approver"
+  }
+]

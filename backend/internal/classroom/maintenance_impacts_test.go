@@ -57,14 +57,14 @@ func approveImpactApplication(h *harness, key string) classroom.Application {
 }
 func blockForImpact(h *harness, business string) {
 	q := booking.Operation{OperationID: "block-" + business, Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3", SourceBusinessID: business, SourceVersion: 1, RoomID: "room-101"}
-	code, raw := h.request("POST", "/internal/resources/operations", "m3-service", q.OperationID, q)
+	code, raw := h.request("POST", "/internal/resources/operations", testM3ServiceToken, q.OperationID, q)
 	if code != 200 {
 		h.t.Fatalf("block %d %s", code, raw)
 	}
 }
 func releaseImpactBlock(h *harness, business string) {
 	q := booking.Operation{OperationID: "release-" + business, Action: "RELEASE_SOURCE", SourceModule: "M3", SourceBusinessID: business, SourceVersion: 2, RoomID: "room-101"}
-	code, raw := h.request("POST", "/internal/resources/operations", "m3-service", q.OperationID, q)
+	code, raw := h.request("POST", "/internal/resources/operations", testM3ServiceToken, q.OperationID, q)
 	if code != 200 {
 		h.t.Fatalf("release %d %s", code, raw)
 	}
@@ -104,7 +104,7 @@ func TestMaintenanceImpactHTTPRecoveryAndSourceIsolation(t *testing.T) {
 		t.Fatal("duplicate inbox", n)
 	}
 	// Reconstruct the consumer after durable receipt; no in-memory event state survives.
-	h.s = classroom.New(h.db, h.directory, &classroom.HTTPResources{BaseURL: h.server.URL, Token: "m2-service"})
+	h.s = classroom.New(h.db, h.directory, &classroom.HTTPResources{BaseURL: h.server.URL, Token: testM2ServiceToken})
 	h.s.Now = func() time.Time { return h.now }
 	var wg sync.WaitGroup
 	for i := 0; i < 2; i++ {
@@ -183,7 +183,7 @@ func TestMaintenanceImpactWaitsForUnknownApprovalAndRollsBackAudit(t *testing.T)
 	if err := json.Unmarshal(raw, &q); err != nil {
 		t.Fatal(err)
 	}
-	code, out := h.request("POST", "/internal/resources/operations", "m2-service", q.OperationID, q)
+	code, out := h.request("POST", "/internal/resources/operations", testM2ServiceToken, q.OperationID, q)
 	if code != 200 {
 		t.Fatal(code, string(out))
 	}
@@ -232,12 +232,12 @@ func TestMaintenanceImpactAuthenticationIdempotencyAndOutboxRollback(t *testing.
 	}
 	t.Cleanup(func() { h.db.Exec("DROP TRIGGER IF EXISTS impact_outbox_failure") })
 	q := booking.Operation{OperationID: "atomic-block", Action: "BLOCK_ROOM_MAINTENANCE", SourceModule: "M3", SourceBusinessID: "secure-repair", SourceVersion: 1, RoomID: b.RoomID}
-	code, _ := h.request("POST", "/internal/resources/operations", "m3-service", q.OperationID, q)
+	code, _ := h.request("POST", "/internal/resources/operations", testM3ServiceToken, q.OperationID, q)
 	if code != 500 || impactCount(t, h, "SELECT COUNT(*) FROM m1_sources WHERE module='M3'") != 0 {
 		t.Fatal("outbox failure left block", code)
 	}
 	h.db.Exec("DROP TRIGGER impact_outbox_failure")
-	code, _ = h.request("POST", "/internal/resources/operations", "m3-service", q.OperationID, q)
+	code, _ = h.request("POST", "/internal/resources/operations", testM3ServiceToken, q.OperationID, q)
 	if code != 200 {
 		t.Fatal(code)
 	}
@@ -265,7 +265,7 @@ func TestMaintenanceImpactAuthenticationIdempotencyAndOutboxRollback(t *testing.
 		res.Body.Close()
 		return res.StatusCode
 	}
-	for _, token := range []string{"student-demo", "m3-service", "m2-service", ""} {
+	for _, token := range []string{"student-demo", testM3ServiceToken, testM2ServiceToken, ""} {
 		if code := post(token, false, event); code != 401 {
 			t.Fatal("unauthorized event", code)
 		}
@@ -306,11 +306,11 @@ func TestMaintenanceImpactRetryBudgetAndExplicitRecovery(t *testing.T) {
 	if err := h.db.QueryRow("SELECT id FROM m1_maintenance_impacts").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	code, _ := h.request("POST", "/internal/resources/maintenance-impacts/"+id+"/retry", "m2-service", "", nil)
+	code, _ := h.request("POST", "/internal/resources/maintenance-impacts/"+id+"/retry", testM2ServiceToken, "", nil)
 	if code != 403 {
 		t.Fatal("wrong module retry", code)
 	}
-	code, _ = h.request("POST", "/internal/resources/maintenance-impacts/"+id+"/retry", "m3-service", "", nil)
+	code, _ = h.request("POST", "/internal/resources/maintenance-impacts/"+id+"/retry", testM3ServiceToken, "", nil)
 	if code != 200 {
 		t.Fatal("manual retry", code)
 	}
@@ -357,8 +357,11 @@ func TestMaintenanceImpactUnresolvedBatchDoesNotStarveLaterEvents(t *testing.T) 
 	if err := h.resource.DeliverMaintenanceImpacts(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.s.ProcessMaintenanceImpacts(ctx); err == nil {
-		t.Fatal("missing applications should remain visible as failures")
+	if err := h.s.ProcessMaintenanceImpacts(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if impactCount(t, h, "SELECT COUNT(*) FROM m2_maintenance_impacts WHERE state='REJECTED'") != 100 {
+		t.Fatal("missing applications must leave durable rejection records")
 	}
 	current := h.get(b.ID)
 	if current.SyncStatus != "PENDING" {

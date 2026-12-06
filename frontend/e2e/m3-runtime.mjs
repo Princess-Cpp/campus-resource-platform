@@ -1,10 +1,11 @@
 // Smoke tests for the packaged application. All business changes use public HTTP APIs.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -20,7 +21,7 @@ assert(Buffer.byteLength(seedPassword) >= 10 && Buffer.byteLength(seedPassword) 
 const unique = randomBytes(6).toString('hex').toUpperCase()
 const roomID = 'room-' + unique
 const seatID = 'seat-' + unique
-const users = Object.fromEntries(['report', 'dispatch', 'repair', 'accept'].map(role => [role, role.toUpperCase() + unique]))
+const reporterNumber = 'REPORT' + unique
 const secret = () => randomBytes(32).toString('hex')
 const tokens = { M1: secret(), M2: secret(), M3: secret() }
 const accounts = []
@@ -39,14 +40,14 @@ async function writeFixtures(dir) {
   const fixture = JSON.parse(await readFile(new URL('../../backend/dev-fixture.json', import.meta.url), 'utf8'))
   const room = { ...fixture.rooms[0], id: roomID, name: '联调教室 ' + unique, status: 'ACTIVE',
     seats: [{ ...fixture.rooms[0].seats[0], id: seatID }] }
-  fixture.rooms = [room]
-  fixture.m2Rooms = [{ ...fixture.m2Rooms[0], id: roomID, name: room.name, status: room.status }]
-  fixture.tokens = Object.fromEntries(['M2','M3'].map(module => [tokens[module], { id: 'test-' + module, service: module }]))
-  const staff = ['dispatch','repair','accept'].map(role => ({
-    userId: users[role], areas: [room.area], permissions: ['workorder.' + role],
-  }))
+  const {id, name, area, department, openHour, closeHour, status, seats} = room
+  const manifest = join(dir, 'catalog.json')
+  await writeFile(manifest, JSON.stringify([{id, name, area, department, openHour, closeHour, status, seats, capacity:fixture.m2Rooms[0].capacity}]), {mode:0o600})
+  execFileSync('go', ['run','-mod=readonly','./cmd/catalog-provision',manifest], {
+    cwd:new URL('../../backend/', import.meta.url), env:{...process.env, MYSQL_DSN:dsn}, stdio:'inherit',
+  })
+  // The random test room is available only from the SQL catalog.
   await writeFile(join(dir, 'rooms.json'), JSON.stringify(fixture), {mode: 0o600})
-  await writeFile(join(dir, 'staff.json'), JSON.stringify(staff), {mode: 0o600})
 }
 
 async function account(number, login = false) {
@@ -81,8 +82,8 @@ async function report(actor, severity) {
 }
 
 async function packagedPages() {
-  const reporter = await account(users.report)
-  const dispatcher = await account(users.dispatch)
+  const reporter = await account(reporterNumber)
+  const dispatcher = await account('DEV-OP-001', true)
   const order = await report(reporter, 'URGENT')
   const browser = await chromium.launch({executablePath:process.env.M3_CHROME_BIN || undefined})
   try {
@@ -90,6 +91,10 @@ async function packagedPages() {
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
+    for (const [route, title] of [['/m1/search','查找座位'], ['/m2/apply','申请教室']]) {
+      await page.goto(route)
+      await page.getByRole('heading', {name:title, exact:true}).waitFor()
+    }
     const response = await page.goto('/m3/report')
     assert.equal(response.status(), 200)
     const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -138,15 +143,21 @@ async function waitFor(read, predicate, description, summarize, timeout = 45000)
 }
 
 async function threeModules() {
-  const reporter = await account(users.report)
-  const dispatcher = await account(users.dispatch)
-  const worker = await account(users.repair)
-  const acceptor = await account(users.accept)
+  const reporter = await account(reporterNumber)
+  const dispatcher = await account('DEV-OP-001', true)
+  const worker = await account('DEV-DEP-001', true)
+  const acceptor = await account('DEV-VENUE-001', true)
   const department = await account('DEV-DEP-001', true)
   const venue = await account('DEV-VENUE-001', true)
   // 10:00 tomorrow in Shanghai. The server requires future whole-hour slots.
   const tomorrow = new Date(Date.now() + (24 + 8) * 3600000).toISOString().slice(0,10)
   const slot = n => tomorrow + 'T' + (10 + n) + ':00:00+08:00'
+  const availability = new URLSearchParams({startAt:slot(0),endAt:slot(1)})
+  const seatAvailable = async () => {
+    const seats = await api(reporter, '/api/v1/resources/availability?' + availability)
+    return seats.some(s => s.room.id === roomID && s.seat.id === seatID)
+  }
+  assert.equal(await seatAvailable(), true, 'SQL seat must be initially available')
   const booking = await api(reporter, '/api/v1/m1/bookings', {roomId:roomID, seatId:seatID, startAt:slot(2), endAt:slot(3)})
   assert.equal(booking.status, 'RESERVED')
   let application = await api(reporter, '/api/v1/m2/applications', {
@@ -159,6 +170,7 @@ async function threeModules() {
   const appState = status => waitFor(() => api(reporter, appPath), a => a.status === status && a.syncStatus === 'IDLE',
     'M2 ' + status, a => ({id:a.id,status:a.status,sync:a.syncStatus}))
   await appState('APPROVED')
+  assert.equal(await seatAvailable(), false, 'approved classroom must exclude individual bookings')
   let order = await report(reporter, 'URGENT')
   const orderPath = '/api/v1/m3/workorders/' + order.id
   const act = (actor, action, fields = {}) => api(actor, orderPath + '/actions', {action, expectedVersion:order.version, ...fields})
@@ -170,7 +182,7 @@ async function threeModules() {
     return source.active
   }
   order = await act(dispatcher, 'CONFIRM_URGENCY')
-  order = await act(dispatcher, 'ASSIGN', {assigneeId:users.repair, comment:'请检查照明线路'})
+  order = await act(dispatcher, 'ASSIGN', {assigneeId:'department-1', comment:'请检查照明线路'})
   order = await act(worker, 'ACCEPT_ASSIGNMENT')
   order = await act(worker, 'START')
   order = await orderState('IN_PROGRESS')
@@ -191,12 +203,11 @@ async function threeModules() {
   order = await act(worker, 'FINISH', {comment:'已经修复照明并完成现场检查'})
   assert.equal(order.state,'AWAITING_ACCEPTANCE')
   assert.equal(await activeSource('M3',order.id),true)
+  assert.equal(await seatAvailable(), false, 'unfinished acceptance must keep the seat blocked')
   order = await act(acceptor, 'APPROVE_ACCEPTANCE', {comment:'独立验收通过'})
   order = await orderState('COMPLETED')
   assert.equal(await activeSource('M3',order.id),false)
-  const availability = new URLSearchParams({startAt:slot(0),endAt:slot(1)})
-  const seats = await api(reporter,'/api/v1/resources/availability?' + availability)
-  assert(seats.some(s => s.room.id === roomID && s.seat.id === seatID), 'seat unavailable after both releases')
+  assert.equal(await seatAvailable(), true, 'seat unavailable after both releases')
   console.log('M2 cancelled the activity and released its source. Independent acceptance released M3 and restored the seat.')
 }
 
@@ -206,12 +217,11 @@ try {
   await writeFixtures(dir)
   const address = await startAddress()
   baseURL = 'http://' + address
-  child = spawn(resolve(binary), [], {stdio:['ignore','inherit','inherit'], env:{
+  const launcher = fileURLToPath(new URL('../../scripts/dev-integrated.sh', import.meta.url))
+  child = spawn(launcher, [resolve(binary)], {stdio:['ignore','inherit','inherit'], env:{
     ...process.env, LISTEN_ADDR:address, GIN_MODE:'release', MYSQL_DSN:dsn, COOKIE_SECURE:'false',
-    AUTH_DEV_SEED:'true', AUTH_DEV_PASSWORD:seedPassword, M1_CODE_SECRET:tokens.M1,
-    M1_DEV_MODE:'true', M1_DEV_FIXTURE:join(dir,'rooms.json'), M3_DEV_FIXTURE:join(dir,'rooms.json'),
-    M3_DEV_STAFF_FIXTURE:join(dir,'staff.json'), M3_DEV_MODE:'true', M3_DEV_STUDENT_REPORTING:'true',
-    M2_ENABLED:'true', M3_ENABLED:'true', M2_RESOURCE_URL:baseURL, M3_RESOURCE_URL:baseURL, M2_IMPACT_URL:baseURL,
+    AUTH_DEV_PASSWORD:seedPassword, M1_CODE_SECRET:tokens.M1, M2_CATALOG_DEV_SEED:'false',
+    M1_DEV_FIXTURE:join(dir,'rooms.json'),
     M2_SERVICE_TOKEN:tokens.M2, M3_SERVICE_TOKEN:tokens.M3, M1_IMPACT_SERVICE_TOKEN:secret(),
     M3_DEV_SMTP_ADDR:'', M3_DEV_NOTIFICATION_RECIPIENTS:'',
   }})

@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"campus-resource-platform/backend/internal/common/catalog"
 	"campus-resource-platform/backend/internal/identity"
 	"campus-resource-platform/backend/internal/maintenance"
 	maintenancedev "campus-resource-platform/backend/internal/maintenance/dev"
@@ -23,16 +24,22 @@ func registerMaintenance(router *gin.Engine, db *sql.DB, store *identity.Store) 
 	if os.Getenv("M3_DEV_MODE") != "true" || os.Getenv("M1_DEV_MODE") != "true" {
 		return fmt.Errorf("M3 requires explicit M3_DEV_MODE=true until shared catalog/events are connected")
 	}
-	catalog, e := maintenancedev.LoadCatalog(os.Getenv("M3_DEV_FIXTURE"))
-	if e != nil {
-		return e
+	var rooms maintenance.Catalog
+	if os.Getenv("M2_ENABLED") == "true" {
+		rooms = maintenanceCatalog{store: catalog.Store{DB: db}}
+	} else {
+		fixture, err := maintenancedev.LoadCatalog(os.Getenv("M3_DEV_FIXTURE"))
+		if err != nil {
+			return err
+		}
+		rooms = fixture
 	}
 	staff, e := maintenancedev.LoadStaff(os.Getenv("M3_DEV_STAFF_FIXTURE"))
 	if e != nil {
 		return e
 	}
 	directory := &maintenancedev.Directory{Store: store, StudentReporting: os.Getenv("M3_DEV_STUDENT_REPORTING") == "true", Staff: staff}
-	service := maintenance.New(db, catalog, maintenancedev.Events{})
+	service := maintenance.New(db, rooms, maintenancedev.Events{})
 	service.Development = true
 	service.People = directory
 	service.Supervisors = directory
@@ -68,4 +75,22 @@ func registerMaintenance(router *gin.Engine, db *sql.DB, store *identity.Store) 
 	}()
 	service.Register(router, directory.Authenticate)
 	return nil
+}
+
+type maintenanceCatalog struct{ store catalog.Store }
+
+func (c maintenanceCatalog) Rooms(ctx context.Context) ([]maintenance.Room, error) {
+	rooms, err := c.store.Rooms(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]maintenance.Room, 0, len(rooms))
+	for _, r := range rooms {
+		room := maintenance.Room{ID: r.ID, Name: r.Name, Area: r.Area, Department: r.Department, Status: string(r.Status)}
+		for _, s := range r.Seats {
+			room.Seats = append(room.Seats, maintenance.Seat{ID: s.ID, Label: s.Label})
+		}
+		result = append(result, room)
+	}
+	return result, nil
 }
