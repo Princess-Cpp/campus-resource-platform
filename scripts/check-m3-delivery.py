@@ -14,7 +14,7 @@ DATABASES = {'CATALOG_TEST_DSN': 'campus_catalog_check', 'M1_TEST_DSN': 'campus_
              'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check',
              'MIGRATION_TEST_DSN': 'campus_migration_check', 'M3_E2E_TEST_DSN': 'campus_m3_e2e_check'}
 PACKAGES = ('booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
-REQUIRED = {'TestSQLCatalogResourceOperations', 'TestCatalogPersistsLifecycleAndScopesReporting',
+REQUIRED = {'TestAdministratorDisablesOccupiedRooms', 'TestSQLCatalogResourceOperations', 'TestCatalogPersistsLifecycleAndScopesReporting',
             'TestM2MaintenanceImpactHTTPReleaseAndReplay', 'TestStaffBindingRequiresCurrentBaseRole',
             'TestUrgentDispatchReviewPersistsAndReplays', 'TestInterruptedMigrationResumesAndRejectsMismatch',
             'TestRepairHTTPFullLifecycleAndIndependentAcceptance',

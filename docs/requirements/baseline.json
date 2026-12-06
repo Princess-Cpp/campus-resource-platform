@@ -1288,19 +1288,27 @@
       "origin": "derived_from_course_requirement",
       "approval_status": "pending_review",
       "implementation_status": "partial_development",
-      "verification_status": "not_run",
+      "verification_status": "admin_room_disable_http_mysql_passed_opening_exceptions_pending",
       "implementation_files": [
         "backend/internal/common/catalog",
         "backend/migrations/012_d02_catalog.sql",
-        "backend/cmd/server/identity_adapters.go"
+        "backend/cmd/server/identity_adapters.go",
+        "backend/internal/booking/room_disable.go",
+        "backend/migrations/014_room_disable.sql",
+        "frontend/src/modules/m2/pages/room-admin-page.tsx",
+        "contracts/m2.openapi.json"
       ],
       "verification_files": [
         "backend/internal/classroom/catalog_integration_test.go",
         "backend/cmd/server/catalog_resources_test.go",
-        "docs/implementation/m2-issue-14.md"
+        "docs/implementation/m2-issue-14.md",
+        "backend/cmd/server/room_disable_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/room-disable.md"
       ],
       "evidence": [
-        "The 2026-12-03 isolated MySQL test verifies disabled/retired directory reads and report scope. On 2026-12-04 SQL-backed resource HTTP tests verified disabled stays unbookable after release. Full opening-rule, safe disable mutations and three-module lifecycle acceptance have not run."
+        "The 2026-12-03 isolated MySQL test verifies disabled/retired directory reads and report scope. On 2026-12-04 SQL-backed resource HTTP tests verified disabled stays unbookable after release. Full opening-rule, safe disable mutations and three-module lifecycle acceptance have not run.",
+        "2026-12-06: ordinary and forced room disable tested with scoped accounts. Packaged HTTP/MySQL verified future booking/activity cancellation and M3 acceptance preserving DISABLED. Controlled-clock HTTP/MySQL covered checked-in bookings and in-progress activities without a new violation. See docs/implementation/room-disable.md."
       ],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1308,7 +1316,7 @@
       "delivery_tier": "mixed",
       "baseline_scope": "基本开放规则与院系范围；存在未处理预约时拒绝不安全停用/修改",
       "hardening_scope": "任意日期例外编辑器、强制停用补偿产品化",
-      "hardening_status": "postponed"
+      "hardening_status": "force_disable_verified_date_exceptions_postponed"
     },
     {
       "id": "D-02.3",
@@ -1797,7 +1805,7 @@
       "origin": "integration_or_engineering_refinement",
       "approval_status": "pending_review",
       "implementation_status": "partial_development",
-      "verification_status": "local_integrated_maintenance_http_passed_disable_event_pending",
+      "verification_status": "repair_and_admin_disable_http_mysql_passed_historical_violation_correction_pending",
       "implementation_files": [
         "backend/internal/booking/maintenance_impacts.go",
         "backend/internal/classroom/maintenance_impacts.go",
@@ -1805,7 +1813,11 @@
         "contracts/resource-maintenance.openapi.json",
         "backend/internal/classroom/tasks.go",
         "backend/migrations/013_m2_maintenance_inbox.sql",
-        "contracts/m2-maintenance-impacts.openapi.json"
+        "contracts/m2-maintenance-impacts.openapi.json",
+        "backend/internal/booking/room_disable.go",
+        "backend/migrations/014_room_disable.sql",
+        "frontend/src/modules/m2/pages/room-admin-page.tsx",
+        "contracts/m2.openapi.json"
       ],
       "verification_files": [
         "docs/implementation/m3-delivery-candidate.md",
@@ -1816,7 +1828,9 @@
         "frontend/e2e/m3-runtime.mjs",
         "docs/implementation/m3-urgency-and-delivery.md",
         "docs/implementation/m2-issue-14.md",
-        "docs/implementation/m1-m2-m3-integration.md"
+        "docs/implementation/m1-m2-m3-integration.md",
+        "backend/cmd/server/room_disable_test.go",
+        "docs/implementation/room-disable.md"
       ],
       "evidence": [
         "2026-10-23 review closeout, base f647faa: verified M1 rejects maintenance block for inactive rooms and M2 has no maintenance-impact consumer; existing TERMINATE is not an equivalent future-activity contract. Joint cases J-01/J-02 recorded as unresolved/not_run; no cross-module business writes or invented team decisions. See docs/implementation/m3-integration-gaps.md.",
@@ -1824,7 +1838,8 @@
         "2026-12-01: Normal single-process HTTP/MySQL test failed. M1 cancelled the existing seat reservation for MAINTENANCE. The M1 impact remained PENDING with 0 attempts and the M2 application remained APPROVED. Explicit receiver control succeeded. Track M1 #13 and M2 #14; see docs/implementation/m3-urgency-and-delivery.md.",
         "2026-12-05: PR #16 (04a2382, based on #15 at 3fb93b7) passed local packaged HTTP/MySQL with automatic delivery: one attempt, one M2 receipt, future activity cancelled, seat restored after independent acceptance. PR #17 (d03e89f) passed separate SQL catalog and receiver tests. Combined version not tested due to conflicts. #15 alone still lacks the runner. See docs/implementation/m3-urgency-and-delivery.md.",
         "2026-12-03: the M2 HTTP/MySQL consumer test passed both cancellation and termination, preserving the M3 block. Source-version mutation failed both cases as expected. The test explicitly delivers the event; automatic three-module delivery and full INT-04 acceptance have not run.",
-        "2026-12-06: unified commit bfdcf9f passed packaged three-module HTTP/MySQL with the SQL catalog, classroom approval, automatic maintenance cancellation and independent seat restoration. See docs/implementation/m1-m2-m3-integration.md."
+        "2026-12-06: unified commit bfdcf9f passed packaged three-module HTTP/MySQL with the SQL catalog, classroom approval, automatic maintenance cancellation and independent seat restoration. See docs/implementation/m1-m2-m3-integration.md.",
+        "2026-12-06: ordinary and forced room disable tested with scoped accounts. Packaged HTTP/MySQL verified future booking/activity cancellation and M3 acceptance preserving DISABLED. Controlled-clock HTTP/MySQL covered checked-in bookings and in-progress activities without a new violation. See docs/implementation/room-disable.md."
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",

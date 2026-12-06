@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   USER_CANCELLED: "本人取消",
   NO_SHOW: "未签到自动取消",
   MAINTENANCE: "维修下架",
+  ROOM_DISABLED: "管理员停用教室",
 }
 
 export function bookingStatus(booking: Booking) {

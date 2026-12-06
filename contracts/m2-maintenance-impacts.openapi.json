@@ -122,13 +122,15 @@
           "type": {
             "type": "string",
             "enum": [
-              "ROOM_MAINTENANCE_STARTED"
+              "ROOM_MAINTENANCE_STARTED",
+              "ROOM_DISABLED"
             ]
           },
           "sourceModule": {
             "type": "string",
             "enum": [
-              "M3"
+              "M3",
+              "D"
             ]
           },
           "sourceVersion": {
@@ -150,7 +152,37 @@
             "maxLength": 64
           }
         },
-        "description": "M1 阻塞事务快照中的精确 M2 活动来源及版本；仅 endAt > occurredAt。未来活动取消，已开始活动终止；迟到事件不扩大为房间范围取消。"
+        "description": "维修阻塞或管理员停用事务快照中的有效 M2 来源。按事件生效时间取消未来活动、终止进行中活动。D 的 sourceBusinessId 为停用记录 ID。",
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "ROOM_MAINTENANCE_STARTED"
+                ]
+              },
+              "sourceModule": {
+                "enum": [
+                  "M3"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "ROOM_DISABLED"
+                ]
+              },
+              "sourceModule": {
+                "enum": [
+                  "D"
+                ]
+              }
+            }
+          }
+        ]
       }
     }
   }

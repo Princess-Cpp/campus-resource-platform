@@ -144,6 +144,9 @@ func (s *Service) Router(auth Authenticate, before ...gin.HandlerFunc) *gin.Engi
 		v, e := s.Notifications(c.Request.Context(), get(c))
 		s.reply(c, v, e)
 	})
+	if writer, ok := s.Catalog.(roomDisabler); ok {
+		s.registerRoomAdministration(api, writer)
+	}
 	internal := api.Group("/internal/resources")
 	internal.Use(func(c *gin.Context) {
 		if get(c).Service != "M2" && get(c).Service != "M3" {

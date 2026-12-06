@@ -6,8 +6,8 @@ export class ApiError extends Error {
   readonly status: number
   readonly correlationId?: string
 
-  constructor(code: string, status: number, correlationId?: string) {
-    super(errorMessage(code))
+  constructor(code: string, status: number, correlationId?: string, message = errorMessage(code)) {
+    super(message)
     this.code = code
     this.status = status
     this.correlationId = correlationId
@@ -61,7 +61,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const body = await response.json().catch(() => null)
   if (!response.ok) {
     if (response.status === 401) clearSession()
-    throw new ApiError(body?.error?.code ?? `HTTP_${response.status}`, response.status, body?.correlationId)
+    const code = body?.error?.code ?? `HTTP_${response.status}`
+    const message = code === "ROOM_IN_USE" && body.data
+      ? `受影响的个人预约 ${body.data.bookings} 条，教室活动 ${body.data.activities} 场。教室仍然开放。`
+      : errorMessage(code)
+    throw new ApiError(code, response.status, body?.correlationId, message)
   }
   return body?.data as T
 }

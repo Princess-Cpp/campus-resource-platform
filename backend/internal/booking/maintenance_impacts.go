@@ -28,14 +28,15 @@ type MaintenanceImpact struct {
 	CorrelationID            string    `json:"correlationId"`
 }
 
-func (s *Service) queueMaintenanceImpacts(ctx context.Context, tx *sql.Tx, q Operation, at time.Time, trace string) error {
-	rows, err := tx.QueryContext(ctx, "SELECT business_id,version FROM m1_sources WHERE module='M2' AND room_id=? AND active=1 AND kind='ROOM' AND end_at>?", q.RoomID, at)
+func (s *Service) queueRoomImpacts(ctx context.Context, tx *sql.Tx, source MaintenanceImpact) error {
+	rows, err := tx.QueryContext(ctx, "SELECT business_id,version FROM m1_sources WHERE module='M2' AND room_id=? AND active=1 AND kind='ROOM' AND end_at>?", source.RoomID, source.OccurredAt)
 	if err != nil {
 		return err
 	}
 	var events []MaintenanceImpact
 	for rows.Next() {
-		event := MaintenanceImpact{EventID: ID(), Type: "ROOM_MAINTENANCE_STARTED", RoomID: q.RoomID, SourceModule: "M3", SourceBusinessID: q.SourceBusinessID, SourceVersion: q.SourceVersion, OccurredAt: at, CorrelationID: trace}
+		event := source
+		event.EventID = ID()
 		if err = rows.Scan(&event.ApplicationID, &event.ApplicationSourceVersion); err != nil {
 			rows.Close()
 			return err
@@ -52,7 +53,7 @@ func (s *Service) queueMaintenanceImpacts(ctx context.Context, tx *sql.Tx, q Ope
 		if err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO m1_maintenance_impacts(id,source_business_id,payload,next_attempt,created_at) VALUES (?,?,?,?,?)", event.EventID, event.SourceBusinessID, raw, at, at); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO m1_maintenance_impacts(id,source_business_id,payload,next_attempt,created_at) VALUES (?,?,?,?,?)", event.EventID, event.SourceBusinessID, raw, source.OccurredAt, source.OccurredAt); err != nil {
 			return err
 		}
 	}

@@ -4,7 +4,9 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
+	"time"
 )
 
 type Status string
@@ -91,4 +93,27 @@ func (s Store) ReportableRooms(ctx context.Context, department string, areas []s
 			slices.Contains(areas, r.Area) || slices.Contains(areas, "*")
 		return !visible || (r.Status != Active && r.Status != Disabled)
 	}), nil
+}
+
+type DisableChange struct {
+	ID, RoomID, ActorID, Reason, CorrelationID string
+	Forced                                     bool
+	OccurredAt                                 time.Time
+}
+
+// DisableRoom records an ACTIVE to DISABLED transition under the caller's room lock.
+func (s Store) DisableRoom(ctx context.Context, tx *sql.Tx, change DisableChange) error {
+	result, err := tx.ExecContext(ctx, "UPDATE d_catalog_rooms SET status='DISABLED' WHERE id=? AND status='ACTIVE'", change.RoomID)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed != 1 {
+		return errors.New("room status changed during disable")
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO d_room_disables(id,room_id,actor_id,reason,forced,occurred_at,correlation_id) VALUES (?,?,?,?,?,?,?)", change.ID, change.RoomID, change.ActorID, change.Reason, change.Forced, change.OccurredAt, change.CorrelationID)
+	return err
 }

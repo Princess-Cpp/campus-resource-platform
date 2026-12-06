@@ -41,7 +41,7 @@ func TestSQLCatalogResourceOperations(t *testing.T) {
 	}
 
 	store := catalog.Store{DB: db}
-	sqlCatalog := m1Catalog{store: store}
+	sqlCatalog := m1Catalog{Store: store}
 	now := time.Date(2030, 1, 10, 0, 0, 0, 0, time.UTC)
 	start, end, deadline := now.Add(2*time.Hour), now.Add(3*time.Hour), now.Add(time.Hour)
 	for _, tc := range []struct {

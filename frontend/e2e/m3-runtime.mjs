@@ -158,23 +158,28 @@ async function threeModules() {
     return seats.some(s => s.room.id === roomID && s.seat.id === seatID)
   }
   assert.equal(await seatAvailable(), true, 'SQL seat must be initially available')
-  const booking = await api(reporter, '/api/v1/m1/bookings', {roomId:roomID, seatId:seatID, startAt:slot(2), endAt:slot(3)})
-  assert.equal(booking.status, 'RESERVED')
-  let application = await api(reporter, '/api/v1/m2/applications', {
-    roomId:roomID, startAt:slot(0), endAt:slot(1), purpose:'跨模块联调测试的虚构教学活动', attendees:2, contactRef:'campus-email',
-  })
-  const appPath = '/api/v1/m2/applications/' + application.id
-  for (const approver of [department, venue]) {
-    application = await api(approver, appPath + '/actions', {action:'APPROVE', expectedVersion:application.version, comment:'同意申请'})
+  const bookingInput = {roomId:roomID, seatId:seatID, startAt:slot(2), endAt:slot(3)}
+  const activityInput = {roomId:roomID, startAt:slot(0), endAt:slot(1),
+    purpose:'跨模块联调测试的虚构教学活动', attendees:2, contactRef:'campus-email'}
+  const appState = (id, status) => waitFor(() => api(reporter, '/api/v1/m2/applications/' + id),
+    a => a.status === status && a.syncStatus === 'IDLE', 'M2 ' + status,
+    a => ({id:a.id,status:a.status,sync:a.syncStatus}))
+  async function approveActivity() {
+    let app = await api(reporter, '/api/v1/m2/applications', activityInput)
+    for (const approver of [department, venue]) {
+      app = await api(approver, '/api/v1/m2/applications/' + app.id + '/actions',
+        {action:'APPROVE', expectedVersion:app.version, comment:'同意申请'})
+    }
+    return appState(app.id, 'APPROVED')
   }
-  const appState = status => waitFor(() => api(reporter, appPath), a => a.status === status && a.syncStatus === 'IDLE',
-    'M2 ' + status, a => ({id:a.id,status:a.status,sync:a.syncStatus}))
-  await appState('APPROVED')
+  const booking = await api(reporter, '/api/v1/m1/bookings', bookingInput)
+  assert.equal(booking.status, 'RESERVED')
+  const application = await approveActivity()
   assert.equal(await seatAvailable(), false, 'approved classroom must exclude individual bookings')
   let order = await report(reporter, 'URGENT')
-  const orderPath = '/api/v1/m3/workorders/' + order.id
-  const act = (actor, action, fields = {}) => api(actor, orderPath + '/actions', {action, expectedVersion:order.version, ...fields})
-  const orderState = state => waitFor(() => api(reporter, orderPath), o => o.state === state && o.syncState === 'IDLE',
+  const orderPath = () => '/api/v1/m3/workorders/' + order.id
+  const act = (actor, action, fields = {}) => api(actor, orderPath() + '/actions', {action, expectedVersion:order.version, ...fields})
+  const orderState = state => waitFor(() => api(reporter, orderPath()), o => o.state === state && o.syncState === 'IDLE',
     'M3 ' + state, o => ({id:o.id,state:o.state,sync:o.syncState}))
   const activeSource = async (module, id) => {
     const source = (await internal(module, 'sources')).find(s => s.sourceBusinessId === id)
@@ -192,7 +197,7 @@ async function threeModules() {
   assert.equal(affected.reason, 'MAINTENANCE')
   console.log('M3',order.id,'blocked room',roomID,'and M1',booking.id,'was cancelled for maintenance.')
   try {
-    await appState('CANCELLED')
+    await appState(application.id, 'CANCELLED')
   } catch (error) {
     const pending = (await internal('M3','maintenance-impacts')).find(e => e.sourceBusinessId === order.id)
     console.error('M1 delivery for this order:', JSON.stringify(pending ?? null))
@@ -209,6 +214,52 @@ async function threeModules() {
   assert.equal(await activeSource('M3',order.id),false)
   assert.equal(await seatAvailable(), true, 'seat unavailable after both releases')
   console.log('M2 cancelled the activity and released its source. Independent acceptance released M3 and restored the seat.')
+
+  const secondBooking = await api(reporter, '/api/v1/m1/bookings', bookingInput)
+  const secondActivity = await approveActivity()
+  const admin = await account('DEV-ROOM-001', true)
+  const disablePath = '/api/v1/admin/rooms/' + roomID + '/disable'
+  const reason = '供电检修，需要暂停使用教室'
+  await assert.rejects(api(reporter, disablePath, {reason, force:true}), /HTTP 403 FORBIDDEN/)
+  const browser = await chromium.launch({executablePath:process.env.M3_CHROME_BIN || undefined})
+  try {
+    const page = await browser.newPage({baseURL, storageState:await admin.http.storageState()})
+    await page.goto('/m2/rooms/admin')
+    await page.getByLabel('辖区教室').selectOption(roomID)
+    await page.getByLabel('停用原因').fill(reason)
+    await page.getByRole('button', {name:'停用教室',exact:true}).click()
+    await page.getByText(/受影响的个人预约 1 条，教室活动 1 场/).waitFor()
+    assert.equal((await api(reporter, '/api/v1/m1/bookings')).find(b => b.id === secondBooking.id)?.status, 'RESERVED')
+    await page.getByRole('button', {name:'确认紧急停用并处理已有使用'}).click()
+    await page.getByText(/已停用。取消个人预约 1 条/).waitFor()
+  } finally {
+    await browser.close()
+  }
+  const cancelled = (await api(reporter, '/api/v1/m1/bookings')).find(b => b.id === secondBooking.id)
+  assert.equal(cancelled?.status, 'CANCELLED')
+  assert.equal(cancelled.reason, 'ROOM_DISABLED')
+  const finalActivity = await appState(secondActivity.id, 'CANCELLED')
+  assert.equal(finalActivity.events.filter(e => e.action === 'ROOM_DISABLED').length, 1)
+  assert.equal(await activeSource('M2',secondActivity.id), false)
+  assert.equal((await api(admin, disablePath, {reason, force:true})).status, 'DISABLED')
+  await assert.rejects(api(reporter, '/api/v1/m1/bookings', bookingInput), /HTTP 409 RESOURCE_UNAVAILABLE/)
+  await assert.rejects(api(reporter, '/api/v1/m2/applications', activityInput), /HTTP 409 RESOURCE_UNAVAILABLE/)
+
+  order = await report(reporter, 'URGENT')
+  order = await act(dispatcher, 'CONFIRM_URGENCY')
+  order = await act(dispatcher, 'ASSIGN', {assigneeId:'department-1', comment:'检查停用教室'})
+  order = await act(worker, 'ACCEPT_ASSIGNMENT')
+  order = await act(worker, 'START')
+  order = await orderState('IN_PROGRESS')
+  assert.equal(await activeSource('M3',order.id), true)
+  order = await act(worker, 'FINISH', {comment:'现场已完成检修'})
+  order = await act(acceptor, 'APPROVE_ACCEPTANCE', {comment:'现场独立复核通过'})
+  order = await orderState('COMPLETED')
+  assert.equal(await activeSource('M3',order.id), false)
+  assert.equal(await seatAvailable(), false, 'repair acceptance must preserve administrative disable')
+  console.log('Administrator disabled', roomID, 'via packaged UI. Booking', secondBooking.id,
+    'cancelled; activity', secondActivity.id, 'cancelled and released; independent repair acceptance preserved DISABLED.')
+
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'campus-m3-runtime-'))

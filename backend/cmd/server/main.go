@@ -87,7 +87,7 @@ func main() {
 				log.Fatal(err)
 			}
 		}
-		bookingCatalog = m1Catalog{store: catalogStore}
+		bookingCatalog = m1Catalog{Store: catalogStore}
 	}
 	s := booking.New(db, bookingCatalog, []byte(secret))
 	r := s.Router(bookingAuthenticate(identityStore, f), identityHTTP.CSRFMiddleware())

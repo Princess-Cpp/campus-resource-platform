@@ -1145,6 +1145,109 @@
           }
         }
       }
+    },
+    "/admin/rooms": {
+      "get": {
+        "summary": "列出登录管理员辖区的教室（含停用状态）",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "data 为教室数组，含 id、name、area、status。"
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "缺少 room.disable"
+          }
+        }
+      }
+    },
+    "/admin/rooms/{id}/disable": {
+      "post": {
+        "summary": "停用辖区教室",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Cookie 会话必须提供",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "force": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "data 含 roomId、status、bookings、activities。状态已提交，M2 异步处理；重复停用不重复产生事件。"
+          },
+          "400": {
+            "description": "原因无效。"
+          },
+          "401": {
+            "description": "未认证。"
+          },
+          "403": {
+            "description": "缺少权限、辖区不符或 CSRF 无效。force=true 另需 room.force_disable。"
+          },
+          "404": {
+            "description": "教室不存在。"
+          },
+          "409": {
+            "description": "ROOM_IN_USE 返回受影响个人预约数 bookings、活动数 activities；注销教室返回 INVALID_STATE。"
+          },
+          "503": {
+            "description": "存在活动但未配置影响事件投递。"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1152,6 +1255,11 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "campus_session"
       }
     },
     "schemas": {

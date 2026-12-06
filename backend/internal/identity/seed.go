@@ -28,6 +28,7 @@ func (s *Store) SeedDevelopment(ctx context.Context, password string) error {
 		return err
 	}
 	users := []seedUser{
+		{ID: "room-admin-1", SchoolNumber: "DEV-ROOM-001", Name: "教室管理员", Department: "CS", Role: "emergency_room_admin", Area: "A楼"},
 		{ID: "department-1", SchoolNumber: "DEV-DEP-001", Name: "院系审批员", Department: "CS", Role: "department_approver"},
 		{ID: "venue-1", SchoolNumber: "DEV-VENUE-001", Name: "场地审批员", Department: "CS", Role: "venue_approver", Area: "A楼"},
 		{ID: "operator-1", SchoolNumber: "DEV-OP-001", Name: "运营管理员", Department: "CS", Role: "operator", Area: "A楼"},

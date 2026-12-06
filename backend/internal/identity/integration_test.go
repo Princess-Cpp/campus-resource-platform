@@ -438,6 +438,7 @@ func TestDevelopmentSeedIsIdempotentAndRolesLandCorrectly(t *testing.T) {
 		{"DEV-DEP-001", "/m2/approvals"},
 		{"DEV-VENUE-001", "/m2/approvals"},
 		{"DEV-OP-001", "/m2/stats"},
+		{"DEV-ROOM-001", "/m2/rooms/admin"},
 	}
 	for _, test := range cases {
 		session, err := h.store.Login(context.Background(), test.schoolNumber, password, "seed-test")

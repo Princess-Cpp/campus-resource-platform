@@ -49,10 +49,10 @@ func (d *classroomDirectory) Rooms(ctx context.Context) ([]classroom.Room, error
 	return rooms, nil
 }
 
-type m1Catalog struct{ store catalog.Store }
+type m1Catalog struct{ catalog.Store }
 
 func (c m1Catalog) Rooms(ctx context.Context, tx *sql.Tx) ([]booking.Room, error) {
-	spaces, err := c.store.Rooms(ctx, tx)
+	spaces, err := c.Store.Rooms(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +91,7 @@ func bookingAuthenticate(store *identity.Store, fixture *dev.Fixture) booking.Au
 				ID:          session.Principal.ID,
 				Department:  session.Principal.Department,
 				Role:        role,
+				Areas:       session.Principal.Areas,
 				Permissions: session.Principal.Permissions,
 			}, nil
 		}

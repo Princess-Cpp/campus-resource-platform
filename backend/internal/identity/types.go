@@ -51,6 +51,9 @@ func LandingPath(p Principal) string {
 	if p.Can("approval.department") || p.Can("approval.final") {
 		return "/m2/approvals"
 	}
+	if p.Can("room.disable") {
+		return "/m2/rooms/admin"
+	}
 	if p.Can("classroom.stats") {
 		return "/m2/stats"
 	}

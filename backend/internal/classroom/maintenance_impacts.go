@@ -60,8 +60,9 @@ func (s *Service) RegisterMaintenanceImpacts(r *gin.Engine, token string) error 
 }
 
 func (s *Service) ReceiveMaintenanceImpact(ctx context.Context, event MaintenanceImpact) error {
-	if !impactID.MatchString(event.EventID) || event.Type != "ROOM_MAINTENANCE_STARTED" ||
-		event.SourceModule != "M3" || !validImpactReference(event.SourceBusinessID) ||
+	maintenance := event.Type == "ROOM_MAINTENANCE_STARTED" && event.SourceModule == "M3"
+	disabled := event.Type == "ROOM_DISABLED" && event.SourceModule == "D"
+	if !(maintenance || disabled) || !impactID.MatchString(event.EventID) || !validImpactReference(event.SourceBusinessID) ||
 		!validImpactReference(event.RoomID) || !validImpactReference(event.ApplicationID) ||
 		event.SourceVersion < 1 || event.ApplicationSourceVersion < 1 || event.OccurredAt.IsZero() ||
 		len(event.CorrelationID) > 64 {
@@ -170,7 +171,12 @@ func (s *Service) processMaintenanceImpact(ctx context.Context, eventID string) 
 		if !event.OccurredAt.Before(b.StartAt) {
 			target = "TERMINATED"
 		}
-		const actor = "resource-maintenance"
+		actor, action := "resource-maintenance", "MAINTENANCE_CANCEL"
+		reason := fmt.Sprintf("Maintenance %s; event %s", event.SourceBusinessID, event.EventID)
+		if event.Type == "ROOM_DISABLED" {
+			actor, action = "room-administration", "ROOM_DISABLED"
+			reason = fmt.Sprintf("管理员停用教室，停用记录 %s", event.SourceBusinessID)
+		}
 		if err = s.queue(ctx, tx, &b, actor, "RELEASE_SOURCE", target, event.CorrelationID); err != nil {
 			return err
 		}
@@ -178,8 +184,7 @@ func (s *Service) processMaintenanceImpact(ctx context.Context, eventID string) 
 		if err = s.save(ctx, tx, b); err != nil {
 			return err
 		}
-		reason := fmt.Sprintf("Maintenance %s; event %s", event.SourceBusinessID, event.EventID)
-		if err = s.event(ctx, tx, b, actor, "MAINTENANCE_CANCEL", b.Status, reason, event.CorrelationID); err != nil {
+		if err = s.event(ctx, tx, b, actor, action, b.Status, reason, event.CorrelationID); err != nil {
 			return err
 		}
 		state = "QUEUED"

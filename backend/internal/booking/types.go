@@ -9,6 +9,7 @@ import (
 type Actor struct {
 	ID          string   `json:"id"`
 	Department  string   `json:"department"`
+	Areas       []string `json:"areas,omitempty"`
 	Role        string   `json:"role"`
 	Permissions []string `json:"permissions,omitempty"`
 	Service     string   `json:"-"`
