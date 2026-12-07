@@ -260,7 +260,7 @@
           "DISABLED",
           "RETIRED"
         ],
-        "description": "显式状态优先；缺省仅 active=true 兼容 ACTIVE，active=false 为 UNKNOWN 并拒绝新增占用/维修。DISABLED 可维修但不能预约；RETIRED 拒绝新维修；释放不改变生命周期。"
+        "description": "提供显式 status 时，ACTIVE 必须对应 active=true，DISABLED 和 RETIRED 必须对应 active=false。两字段矛盾或显式状态无法识别时，M1 按 UNKNOWN 处理。未提供 status 或其值为空字符串时，仅 active=true 兼容为 ACTIVE，active=false 按 UNKNOWN 处理。UNKNOWN 拒绝新增预约、整室占用和维修阻塞。DISABLED 允许维修，但禁止新增预约和整室占用。RETIRED 拒绝新增预约、整室占用和维修阻塞。释放来源不改变教室生命周期。"
       }
     }
   }
