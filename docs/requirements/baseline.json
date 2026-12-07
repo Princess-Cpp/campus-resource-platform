@@ -60,10 +60,12 @@
         "frontend/src/main.tsx"
       ],
       "verification_files": [
+        "backend/internal/booking/concurrent_booking_test.go",
         "backend/internal/booking/service_test.go",
         "docs/implementation/m1-code.md"
       ],
       "evidence": [
+        "Local MySQL 8.0.46, integration baseline 75e85c3 plus room lock fix: 200 rounds each of concurrent same-seat and different-seat HTTP bookings passed, with persisted reservation counts checked. The same test returned HTTP 500 with the original lock implementation.",
         "go test ./... passed",
         "frontend npm run build passed",
         "local MySQL health/search/booking/idempotency smoke passed"

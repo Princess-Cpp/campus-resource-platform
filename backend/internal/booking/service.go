@@ -15,8 +15,10 @@ func ID()string{b:=make([]byte,16);if _,err:=rand.Read(b);err!=nil{panic(err)};r
 func hash(v any)string{b,_:=json.Marshal(v);h:=sha256.Sum256(b);return hex.EncodeToString(h[:])}
 func (s *Service)tx(ctx context.Context)(*sql.Tx,error){return s.DB.BeginTx(ctx,&sql.TxOptions{Isolation:sql.LevelReadCommitted})}
 func WithRoomLock(ctx context.Context,tx *sql.Tx,id string)error{
- if _,err:=tx.ExecContext(ctx,"INSERT IGNORE INTO m1_room_locks VALUES (?)",id);err!=nil{return err}
- var got string;return tx.QueryRowContext(ctx,"SELECT room_id FROM m1_room_locks WHERE room_id=? FOR UPDATE",id).Scan(&got)
+ // A duplicate primary key takes an exclusive record lock on the update path.
+ // Keep it until the caller commits, including when the row is newly inserted.
+ _, err := tx.ExecContext(ctx, "INSERT INTO m1_room_locks (room_id) VALUES (?) ON DUPLICATE KEY UPDATE room_id=room_id", id)
+ return err
 }
 func (s *Service)room(ctx context.Context,tx *sql.Tx,id string)(Room,error){rooms,err:=s.Catalog.Rooms(ctx,tx);if err!=nil{return Room{},err};for _,r:=range rooms{if r.ID==id{return r,nil}};return Room{},bad("NOT_FOUND",404)}
 func (s *Service)interval(start,end time.Time,max int)error{
