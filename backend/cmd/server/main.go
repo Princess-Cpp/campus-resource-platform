@@ -3,6 +3,7 @@ package main
 import (
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/classroom"
+	"campus-resource-platform/backend/internal/common/catalog"
 	"campus-resource-platform/backend/internal/dev"
 	"campus-resource-platform/backend/internal/identity"
 	"campus-resource-platform/backend/migrations"
@@ -77,10 +78,24 @@ func main() {
 		}
 	}
 	identityHTTP := &identity.HTTP{Store: identityStore}
-	s := booking.New(db, f, []byte(secret))
+	m2Enabled := os.Getenv("M2_ENABLED") == "true"
+	catalogStore := catalog.Store{DB: db}
+	var bookingCatalog booking.Catalog = f
+	if m2Enabled {
+		if os.Getenv("M2_CATALOG_DEV_SEED") == "true" {
+			if err := dev.SeedCatalogDevelopment(ctx, catalogStore); err != nil {
+				log.Fatal(err)
+			}
+		}
+		bookingCatalog = m1Catalog{Store: catalogStore}
+	}
+	s := booking.New(db, bookingCatalog, []byte(secret))
 	r := s.Router(bookingAuthenticate(identityStore, f), identityHTTP.CSRFMiddleware())
 	identityHTTP.Register(r)
-	if os.Getenv("M2_ENABLED") == "true" {
+	if e = registerMaintenance(r, db, identityStore); e != nil {
+		log.Fatal(e)
+	}
+	if m2Enabled {
 		fixtureDirectory, err := dev.LoadClassroom(os.Getenv("M1_DEV_FIXTURE"))
 		if err != nil {
 			log.Fatal(err)
@@ -89,10 +104,31 @@ func main() {
 		if base == "" || token == "" {
 			log.Fatal("M2_RESOURCE_URL and M2_SERVICE_TOKEN are required")
 		}
-		directory := &classroomDirectory{identity: identityStore, fixture: fixtureDirectory}
+		directory := &classroomDirectory{identity: identityStore, catalog: catalogStore}
 		classroomService := classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
 		classroomService.Policy = fixtureDirectory.Policy
 		classroomService.Register(r)
+		if impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN"); impactToken != "" || os.Getenv("M3_ENABLED") == "true" {
+			if impactToken == os.Getenv("M2_SERVICE_TOKEN") || impactToken == os.Getenv("M3_SERVICE_TOKEN") {
+				log.Fatal("impact delivery token must be separate from resource service tokens")
+			}
+			_, fixtureToken := f.Tokens[impactToken]
+			_, classroomToken := fixtureDirectory.Tokens[impactToken]
+			if fixtureToken || classroomToken {
+				log.Fatal("impact delivery token must not reuse fixture credentials")
+			}
+			if e = classroomService.RegisterMaintenanceImpacts(r, impactToken); e != nil {
+				log.Fatal(e)
+			}
+			endpoint := os.Getenv("M2_IMPACT_URL")
+			if endpoint == "" {
+				endpoint = os.Getenv("M2_RESOURCE_URL")
+			}
+			s.ImpactSender, e = booking.NewHTTPImpactSender(endpoint, impactToken)
+			if e != nil {
+				log.Fatal(e)
+			}
+		}
 		go func() {
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()
@@ -123,10 +159,17 @@ func main() {
 	go func() {
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
-		for range t.C {
+		run := func() {
 			if e := s.Tick(ctx); e != nil {
 				log.Printf("M1 task retry: %v", e)
 			}
+			if e := s.DeliverMaintenanceImpacts(ctx); e != nil {
+				log.Printf("M1 maintenance impact delivery: %v", e)
+			}
+		}
+		run() // Drain persisted work after startup or restart.
+		for range t.C {
+			run()
 		}
 	}()
 	addr := os.Getenv("LISTEN_ADDR")

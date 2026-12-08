@@ -1,0 +1,267 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Resource maintenance impact candidate v1",
+    "version": "1.0.0",
+    "description": "用户授权实现；M1/M2/M3 组内评审待完成。202 ACCEPTED 只表示 M2 持久化接收，不表示活动来源已释放。"
+  },
+  "paths": {
+    "/api/v1/internal/m2/maintenance-impacts": {
+      "post": {
+        "operationId": "receiveMaintenanceImpact",
+        "security": [
+          {
+            "M1ImpactBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceImpact"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "持久化接收；同 ID 同载荷重放返回相同回执。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "eventId",
+                        "status"
+                      ],
+                      "properties": {
+                        "eventId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACCEPTED"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "非法事件或 JSON（最大16KiB）。"
+          },
+          "401": {
+            "description": "非专用服务身份或携带 Cookie。"
+          },
+          "409": {
+            "description": "同 eventId 不同载荷。"
+          },
+          "500": {
+            "description": "未确认接收，原 eventId 重试。"
+          }
+        }
+      }
+    },
+    "/api/v1/internal/resources/maintenance-impacts": {
+      "get": {
+        "operationId": "listMaintenanceImpacts",
+        "security": [
+          {
+            "M3ResourceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "data 数组，最多100条 PENDING/FAILED，按 created_at/id；字段 eventId、sourceBusinessId、state、attempts、lastError。"
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "非M3服务"
+          },
+          "500": {
+            "description": "数据库错误"
+          }
+        }
+      }
+    },
+    "/api/v1/internal/resources/maintenance-impacts/{id}/retry": {
+      "post": {
+        "operationId": "retryMaintenanceImpact",
+        "security": [
+          {
+            "M3ResourceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FAILED 重置为 PENDING；保留原事件 ID/载荷，事务审计；data.eventId。"
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "非M3服务"
+          },
+          "404": {
+            "description": "事件不存在"
+          },
+          "409": {
+            "description": "非FAILED，不重复重置重试预算"
+          },
+          "500": {
+            "description": "数据库错误"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "M1ImpactBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "独立 M1_IMPACT_SERVICE_TOKEN，至少32字节；禁止 Cookie、浏览器凭证、M2/M3资源服务凭证。"
+      },
+      "M3ResourceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "现有 M3 资源服务身份。"
+      }
+    },
+    "schemas": {
+      "MaintenanceImpact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "roomId",
+          "sourceBusinessId",
+          "applicationId",
+          "type",
+          "sourceModule",
+          "sourceVersion",
+          "applicationSourceVersion",
+          "occurredAt"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$"
+          },
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sourceBusinessId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "applicationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ROOM_MAINTENANCE_STARTED",
+              "ROOM_DISABLED"
+            ]
+          },
+          "sourceModule": {
+            "type": "string",
+            "enum": [
+              "M3",
+              "D"
+            ]
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "applicationSourceVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correlationId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "description": "维修阻塞或管理员停用事务快照中的有效 M2 来源。按事件生效时间取消未来活动、终止进行中活动。D 的 sourceBusinessId 为停用记录 ID。",
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "ROOM_MAINTENANCE_STARTED"
+                ]
+              },
+              "sourceModule": {
+                "enum": [
+                  "M3"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "ROOM_DISABLED"
+                ]
+              },
+              "sourceModule": {
+                "enum": [
+                  "D"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "RoomLifecycle": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "DISABLED",
+          "RETIRED"
+        ],
+        "description": "提供显式 status 时，ACTIVE 必须对应 active=true，DISABLED 和 RETIRED 必须对应 active=false。两字段矛盾或显式状态无法识别时，M1 按 UNKNOWN 处理。未提供 status 或其值为空字符串时，仅 active=true 兼容为 ACTIVE，active=false 按 UNKNOWN 处理。UNKNOWN 拒绝新增预约、整室占用和维修阻塞。DISABLED 允许维修，但禁止新增预约和整室占用。RETIRED 拒绝新增预约、整室占用和维修阻塞。释放来源不改变教室生命周期。"
+      }
+    }
+  }
+}

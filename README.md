@@ -2,7 +2,7 @@
 
 软件过程管理与工程伦理课程实践项目。以自习座位预约为核心，提供整教室申请审批和物业报修服务，关注需求追踪、人机协作、跨模块集成和可验证的工程交付。
 
-> 当前阶段：开发实现与局部验证。M1、M2 已有后端和前端初稿并通过部分真实 MySQL/HTTP 测试，D-01 身份已接入 SQL 会话；M3 仅完成领域规则；整体尚未人工验收、未做跨组完整联调、未部署服务器。具体业务政策与 D 分工提案仍待组内评审。
+> 本集成分支支持在同一个 Go 服务中使用座位预约、教室审批和物业报修。三个模块通过同一个 SQL 空间目录识别教室与座位。
 
 ## 技术栈
 
@@ -14,6 +14,26 @@
 | 组织与部署 | 同仓库、单应用部署；Go 后端提供前端构建产物，MySQL 独立运行 |
 
 依赖版本已在 `go.mod`、`package.json` 和锁文件中固定。本地启动脚本为 `scripts/dev.sh`（M1）和 `scripts/dev-m2.sh`（M1+M2），构建脚本为 `scripts/build.sh`，MySQL 由 `docker-compose.yml` 启动。首次启动先复制 `.env.example` 为 `.env` 并设置数据库密码，再设置 `MYSQL_DSN`、`M1_CODE_SECRET`（M1）或 `M2_SERVICE_TOKEN`（M1+M2）；具体见 [身份实现记录](docs/implementation/identity-code.md) 和 [M2 代码说明](docs/implementation/m2-code.md)。详细设计见 [架构文档](docs/architecture/proposal.md)。
+
+## 本地运行三个模块
+
+准备 Go 1.27.4、Node 25.6.1、npm 和 MySQL 8.4。按上面的 Compose 说明准备独立开发库。将开发库连接串导出为 `MYSQL_DSN`，包含 `parseTime=true&multiStatements=true`。设置并保存至少 32 字节的 `M1_CODE_SECRET` 和 10–72 字节的 `AUTH_DEV_PASSWORD`。然后执行：
+
+```sh
+bash scripts/build.sh
+bash scripts/dev-integrated.sh
+```
+
+打开 http://127.0.0.1:8080 ，注册虚构学生账号即可查座位、申请教室和报修。默认演示空间是 A 楼的自习室101。演示账号使用首次初始化设置的 `AUTH_DEV_PASSWORD`。
+
+| 登录号 | 教室业务角色 | A 楼维修角色 |
+| --- | --- | --- |
+| `DEV-ROOM-001` | A 楼教室普通及紧急停用、重新启用 | 无 |
+| `DEV-DEP-001` | 院系审批 | 接单、维修、完工 |
+| `DEV-VENUE-001` | 场地终审 | 独立验收 |
+| `DEV-OP-001` | 运营 | 紧急复核、派单 |
+
+入口仅监听回环地址，服务间凭证按进程生成，也可显式配置。演示账号与物业角色绑定用于本地开发。已有 SQL 目录可设置 `M2_CATALOG_DEV_SEED=false` 跳过示例空间。集成验证使用七个独立测试库，见[交付门禁](scripts/check-m3-delivery.py)和[CI 环境](.github/workflows/m3-delivery.yml)。
 
 ## 模块与责任
 
@@ -60,8 +80,7 @@ D 不单设第四组，各公共子域指定负责组，其他组负责各自接
 
 ### 5. 追踪与验收：完成了什么、证据在哪
 
-[M1 代码说明](docs/implementation/m1-code.md)说明当前实现和适配边界；[进度](docs/progress.md)展示当前阶段和阻塞；[需求索引](docs/requirements/baseline.json)将每项需求关联到负责组、实现、测试和真实证据。它们跟踪前述要求，不另立一套需求。当前只有 M1 初始实现，不能据此宣称全系统已完成。
-[M1 代码说明](docs/implementation/m1-code.md)、[M2 代码说明](docs/implementation/m2-code.md)、[M3 方案与证据](docs/implementation/m3-plan.md)和[身份实现记录](docs/implementation/identity-code.md)分别说明各模块当前实现与边界；[进度](docs/progress.md)展示当前阶段和阻塞；[需求索引](docs/requirements/baseline.json)将每项需求关联到负责组、实现、测试和真实证据。它们跟踪前述要求，不另立一套需求。目前已有 M1/M2 开发实现和自动测试证据，但人工业务验收、完整跨组联调和远程部署仍未完成。
+本轮在同一提交上复跑了座位预约、整室审批、维修下架和独立验收恢复。具体提交号、测试结果与尚待验证的场景见[三模块统一版本联调记录](docs/implementation/m1-m2-m3-integration.md)。各模块证据与课程需求的对应关系见[需求索引](docs/requirements/baseline.json)。
 
 ## 开发与验收原则
 
@@ -71,7 +90,7 @@ D 不单设第四组，各公共子域指定负责组，其他组负责各自接
 - AI 变更经人工验收后提交，公共层、跨模块与 schema 变更共同评审；代码冲突由人处理。
 - 构建测试失败阻止后续部署；生产人工审批并保留可追溯版本与回滚方案。
 
-下一阶段先评审待定业务政策、公共层分工和资源契约差异，再补 M3 持久化/API/页面、跨组联调与人工验收。已实现模块的启动方式和测试记录见各模块实现文档；未执行的验证继续按需求索引保持 `not_run`，不以开发 fixture 结果替代生产验收。
+组员可按上面的步骤启动同一候选版本，重点复核维修期间已有使用的处理和验收后的座位状态。
 
 ## DeepSeek Harness 业务代理（附加交付）
 

@@ -44,6 +44,8 @@ M2_ENABLED 默认关闭，避免改变已有 M1 启动配置；dev-m2.sh 显式�
 
 ## 剩余工作与评审边界
 
+#14 后续实现、验证证据及剩余范围以 [空间目录与维修影响接收](m2-issue-14.md) 为准。以下保留最初 M2 开发时的边界。
+
 - D-01 已接入 SQL 用户、登录、会话与当前 RBAC，但角色管理 UI、授权审计和完整角色集合仍未交付；D-02 主数据和参数管理仍是开发 fixture。公开 M2 API 初稿在 contracts/m2.openapi.json，需组内评审。
 - 通过现有 M1 v1 availability / operations / operations/{id} HTTP 接口，按当前字段解码回执并检查 operationId/sourceModule/sourceBusinessId/sourceVersion。没有直接读写 M1 业务表；测试中读库仅作为验收断言。现有资源契约仍需 M1/M2 共同评审，不虚构批准记录。
 - 通知当前为 M2 业务 outbox，尚未接入 M3 的站内/外部实际投递；审批事件为 M2 本地业务审计，不代表 D-03 公共审计查询已交付。共享任务库未交付，当前以 M2 资源操作记录进行业务恢复，不新建通用调度服务。

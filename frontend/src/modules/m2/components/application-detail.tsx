@@ -10,7 +10,7 @@ import { formatDateTime, formatRange } from "@/modules/common/time"
 import { useRequest } from "@/modules/common/use-request"
 import { act, getApplication, retry, type Actor, type Application } from "../api"
 import { ErrorBox, Status, statuses } from "./shared"
-const actions: Record<string, string> = { SUBMIT: "提交申请", APPROVE: "通过审批", REJECT: "驳回申请", CANCEL: "撤销申请", TERMINATE: "终止活动", RETRY: "重试同步", EXPIRE: "到期撤销", RESOURCE_CONFIRMED: "资源确认成功", RESOURCE_FAILED: "资源确认失败" }
+const actions: Record<string, string> = { ROOM_DISABLED: "管理员停用教室", SUBMIT: "提交申请", APPROVE: "通过审批", REJECT: "驳回申请", CANCEL: "撤销申请", TERMINATE: "终止活动", RETRY: "重试同步", EXPIRE: "到期撤销", RESOURCE_CONFIRMED: "资源确认成功", RESOURCE_FAILED: "资源确认失败" }
 export function ApplicationDetail({ id, actor, onClose, onChange }: { id: string; actor?: Actor; onClose: () => void; onChange: () => void }) {
   const detail = useRequest(() => getApplication(id), [id])
   const b = detail.data

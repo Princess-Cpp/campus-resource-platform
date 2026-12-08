@@ -5,10 +5,10 @@ import (
  "database/sql"
  "time"
 )
-func (s *Service)cancelMaintenance(ctx context.Context,tx *sql.Tx,room,trace string)error{
- rows,err:=tx.QueryContext(ctx,"SELECT "+bookingCols+" FROM m1_bookings WHERE room_id=? AND status IN ('RESERVED','CHECKED_IN') AND end_at>? FOR UPDATE",room,s.Now().UTC());if err!=nil{return err}
+func (s *Service)cancelRoomBookings(ctx context.Context,tx *sql.Tx,room,reason,trace string, at time.Time)error{
+ rows,err:=tx.QueryContext(ctx,"SELECT "+bookingCols+" FROM m1_bookings WHERE room_id=? AND status IN ('RESERVED','CHECKED_IN') AND end_at>? FOR UPDATE",room,at);if err!=nil{return err}
  list:=[]Booking{};for rows.Next(){b,e:=scanBooking(rows);if e!=nil{rows.Close();return e};list=append(list,b)};err=rows.Err();rows.Close();if err!=nil{return err}
- for _,b:=range list{b.Status="CANCELLED";b.Reason="MAINTENANCE";if err=s.cancelTx(ctx,tx,b,false,trace);err!=nil{return err}};return nil
+ for _,b:=range list{b.Status="CANCELLED";b.Reason=reason;if err=s.cancelTx(ctx,tx,b,false,trace);err!=nil{return err}};return nil
 }
 func (s *Service)cancelTx(ctx context.Context,tx *sql.Tx,b Booking,violation bool,trace string)error{
  if _,err:=tx.ExecContext(ctx,"UPDATE m1_bookings SET status=?,reason=? WHERE id=?",b.Status,b.Reason,b.ID);err!=nil{return err}

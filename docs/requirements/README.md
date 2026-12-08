@@ -15,7 +15,7 @@
 
 M1 已有初始代码；用户身份已接入 SQL 会话，空间主数据和服务身份仍由开发 fixture 适配，跨组完整联调未完成；实现与证据见 [M1 代码说明](../implementation/m1-code.md)。需求索引中的状态区分局部实现与完整验收。
 
-M2 已有初始代码，见 [M2 代码说明](../implementation/m2-code.md)。M3 已完成第一步独立领域规则与单元测试，尚无 MySQL/API/页面接入，见 [M3 开发方案与证据](../implementation/m3-plan.md)；不代表 M3 或跨模块验收完成。
+M2 已有初始代码，见 [M2 代码说明](../implementation/m2-code.md)。M3 已打通本地文本报修与本人查询（[第一轮](../implementation/m3-reporting.md)）、派单/接单/早期取消及调度/维修待办（[第二轮](../implementation/m3-dispatch.md)）、真实 M1 HTTP 维修下架与独立验收恢复（[第三轮](../implementation/m3-repair-recovery.md)）；一次性评价、阶段超时升级、主管异常查询和基础统计已完成本地实现与验证，见[第四轮实施记录](../implementation/m3-evaluation-operations.md)。第五轮已实现 M3 本人消息/已读隔离、租约重试及真实本地 SMTP 测试渠道，见[通知实施记录](../implementation/m3-notifications.md)。目录、权限映射、通知路由/任务及事务事件仍有开发适配器；正式公共通知/审计/任务接入、生产渠道、M2 维修影响联动及跨组联合验收未完成，人工验收待进行。
 
 ## 原始任务来源
 

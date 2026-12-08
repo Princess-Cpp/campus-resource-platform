@@ -47,7 +47,7 @@ func (s *Service)Operate(ctx context.Context,a Actor,q Operation,key,trace strin
   if q.Action=="HOLD_ROOM_INTERVAL"{kind="ROOM";start=q.StartAt.UTC();end=q.EndAt.UTC()}
   var released any;if q.Action=="RELEASE_SOURCE"{active=false;kind="RELEASED";released=s.Now().UTC()}
   _,err=tx.ExecContext(ctx,`INSERT INTO m1_sources VALUES (?,?,?,'',?,?, ?,?,?,?,?) ON DUPLICATE KEY UPDATE version=VALUES(version),active=VALUES(active),released_at=VALUES(released_at)`,q.SourceModule,q.SourceBusinessID,q.RoomID,q.SourceVersion,active,kind,start,end,s.Now().UTC(),released);if err!=nil{return receipt,err}
-  if q.Action=="BLOCK_ROOM_MAINTENANCE"{if err=s.cancelMaintenance(ctx,tx,q.RoomID,trace);err!=nil{return receipt,err}}
+  if q.Action=="BLOCK_ROOM_MAINTENANCE"{if err=s.cancelRoomBookings(ctx,tx,q.RoomID,"MAINTENANCE",trace,receipt.EffectiveAt);err!=nil{return receipt,err};if err=s.queueRoomImpacts(ctx,tx,MaintenanceImpact{Type:"ROOM_MAINTENANCE_STARTED", RoomID:q.RoomID, SourceModule:q.SourceModule, SourceBusinessID:q.SourceBusinessID, SourceVersion:q.SourceVersion, OccurredAt:receipt.EffectiveAt, CorrelationID:trace});err!=nil{return receipt,err}}
   if err=s.audit(ctx,tx,a.Service,q.Action,q.SourceBusinessID,q.SourceModule,trace);err!=nil{return receipt,err}
  }
  raw,_:=json.Marshal(receipt);_,err=tx.ExecContext(ctx,"INSERT INTO m1_operations VALUES (?,?,?,?,?)",q.OperationID,a.Service,key,hash(q),string(raw));if err!=nil{return receipt,err};return receipt,tx.Commit()

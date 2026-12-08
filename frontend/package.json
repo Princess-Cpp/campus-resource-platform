@@ -7,7 +7,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/modules/common/session.test.ts src/modules/common/navigation.test.ts"
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -29,6 +29,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "playwright-core": "1.65.1",
     "shadcn": "4.21.4",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
