@@ -9,7 +9,7 @@ import { RoomAdminPage } from "./pages/room-admin-page"
 
 const section = "教室申请"
 const pages = [
-  { path: "m2/rooms/admin", title: "教室停用", icon: <SchoolIcon />, element: <RoomAdminPage />, permissions: ["room.disable"] },
+  { path: "m2/rooms/admin", title: "教室停用与启用", icon: <SchoolIcon />, element: <RoomAdminPage />, permissions: ["room.disable", "room.enable"] },
   { path: "m2/apply", title: "申请教室", icon: <SchoolIcon />, element: <ApplyPage />, permissions: ["classroom.apply"] },
   { path: "m2/applications", title: "我的申请", icon: <FileTextIcon />, element: <ApplicationsPage />, permissions: ["classroom.apply"] },
   { path: "m2/approvals", title: "审批待办", icon: <ClipboardCheckIcon />, element: <ApplicationsPage inbox />, permissions: ["approval.department", "approval.final"] },

@@ -11,8 +11,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type roomDisabler interface {
+type roomDirectory interface {
 	DisableRoom(context.Context, *sql.Tx, catalog.DisableChange) error
+	EnableRoom(context.Context, *sql.Tx, catalog.EnableChange) error
 }
 
 type disableResult struct {
@@ -20,6 +21,11 @@ type disableResult struct {
 	Status     string `json:"status"`
 	Bookings   int    `json:"bookings"`
 	Activities int    `json:"activities"`
+}
+
+type enableResult struct {
+	RoomID string `json:"roomId"`
+	Status string `json:"status"`
 }
 
 type disableRequest struct {
@@ -31,10 +37,11 @@ func managesArea(actor Actor, area string) bool {
 	return slices.Contains(actor.Areas, area) || slices.Contains(actor.Areas, "*")
 }
 
-func (s *Service) registerRoomAdministration(api *gin.RouterGroup, directory roomDisabler) {
+// roomDirectory writes both transitions; the caller holds the room lock.
+func (s *Service) registerRoomAdministration(api *gin.RouterGroup, directory roomDirectory) {
 	admin := api.Group("/admin/rooms", func(c *gin.Context) {
 		a := c.MustGet("actor").(Actor)
-		if a.Service != "" || !a.Can("room.disable") {
+		if a.Service != "" || !a.Can("room.disable") && !a.Can("room.enable") {
 			s.reply(c, nil, bad("FORBIDDEN", 403))
 			c.Abort()
 		}
@@ -54,6 +61,16 @@ func (s *Service) registerRoomAdministration(api *gin.RouterGroup, directory roo
 		}
 		s.reply(c, visible, nil)
 	})
+	admin.POST("/:id/enable", func(c *gin.Context) {
+		var q disableRequest
+		if c.ShouldBindJSON(&q) != nil {
+			s.reply(c, nil, bad("INVALID_INPUT", 400))
+			return
+		}
+		a := c.MustGet("actor").(Actor)
+		result, err := s.enableRoom(c.Request.Context(), directory, a, c.Param("id"), q.Reason, c.GetString("trace"))
+		s.reply(c, result, err)
+	})
 	admin.POST("/:id/disable", func(c *gin.Context) {
 		var q disableRequest
 		if c.ShouldBindJSON(&q) != nil {
@@ -70,7 +87,7 @@ func (s *Service) registerRoomAdministration(api *gin.RouterGroup, directory roo
 	})
 }
 
-func (s *Service) disableRoom(ctx context.Context, directory roomDisabler, actor Actor, roomID string, q disableRequest, trace string) (disableResult, error) {
+func (s *Service) disableRoom(ctx context.Context, directory roomDirectory, actor Actor, roomID string, q disableRequest, trace string) (disableResult, error) {
 	result := disableResult{RoomID: roomID}
 	q.Reason = strings.TrimSpace(q.Reason)
 	if roomID == "" || len(roomID) > 64 || q.Reason == "" || utf8.RuneCountInString(q.Reason) > 500 {
@@ -129,5 +146,53 @@ func (s *Service) disableRoom(ctx context.Context, directory roomDisabler, actor
 		return result, err
 	}
 	result.Status = "DISABLED"
+	return result, tx.Commit()
+}
+
+// enableRoom reopens a disabled room. An active M3 source still blocks the room,
+// so the room stays DISABLED until independent repair acceptance releases it.
+func (s *Service) enableRoom(ctx context.Context, directory roomDirectory, actor Actor, roomID, reason, trace string) (enableResult, error) {
+	result := enableResult{RoomID: roomID}
+	reason = strings.TrimSpace(reason)
+	if roomID == "" || len(roomID) > 64 || reason == "" || utf8.RuneCountInString(reason) > 500 {
+		return result, bad("INVALID_INPUT", 400)
+	}
+	if !actor.Can("room.enable") {
+		return result, bad("FORBIDDEN", 403)
+	}
+	tx, err := s.tx(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback()
+	if err = WithRoomLock(ctx, tx, roomID); err != nil {
+		return result, err
+	}
+	room, err := s.room(ctx, tx, roomID)
+	if err != nil {
+		return result, err
+	}
+	if !managesArea(actor, room.Area) {
+		return result, bad("FORBIDDEN", 403)
+	}
+	result.Status = room.State()
+	if result.Status != "DISABLED" {
+		if result.Status != "ACTIVE" {
+			return result, bad("INVALID_STATE", 409)
+		}
+		return result, nil
+	}
+	var underMaintenance int
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM m1_sources WHERE room_id=? AND module='M3' AND active=1`, roomID).Scan(&underMaintenance); err != nil {
+		return result, err
+	}
+	if underMaintenance > 0 {
+		return result, bad("ROOM_UNDER_MAINTENANCE", 409)
+	}
+	if err = directory.EnableRoom(ctx, tx, catalog.EnableChange{ID: ID(), RoomID: roomID, ActorID: actor.ID, Reason: reason,
+		CorrelationID: trace, OccurredAt: s.Now().UTC()}); err != nil {
+		return result, err
+	}
+	result.Status = "ACTIVE"
 	return result, tx.Commit()
 }

@@ -101,6 +101,29 @@ type DisableChange struct {
 	OccurredAt                                 time.Time
 }
 
+type EnableChange struct {
+	ID, RoomID, ActorID, Reason, CorrelationID string
+	OccurredAt                                 time.Time
+}
+
+// EnableRoom records a DISABLED to ACTIVE transition under the caller's room lock.
+// The room keeps its identity, seats and disable history.
+func (s Store) EnableRoom(ctx context.Context, tx *sql.Tx, change EnableChange) error {
+	result, err := tx.ExecContext(ctx, "UPDATE d_catalog_rooms SET status='ACTIVE' WHERE id=? AND status='DISABLED'", change.RoomID)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed != 1 {
+		return errors.New("room status changed during enable")
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO d_room_enables(id,room_id,actor_id,reason,occurred_at,correlation_id) VALUES (?,?,?,?,?,?)", change.ID, change.RoomID, change.ActorID, change.Reason, change.OccurredAt, change.CorrelationID)
+	return err
+}
+
 // DisableRoom records an ACTIVE to DISABLED transition under the caller's room lock.
 func (s Store) DisableRoom(ctx context.Context, tx *sql.Tx, change DisableChange) error {
 	result, err := tx.ExecContext(ctx, "UPDATE d_catalog_rooms SET status='DISABLED' WHERE id=? AND status='ACTIVE'", change.RoomID)

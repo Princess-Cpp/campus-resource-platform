@@ -1264,14 +1264,20 @@
         "backend/internal/common/catalog",
         "backend/migrations/012_d02_catalog.sql",
         "backend/cmd/catalog-provision",
-        "backend/cmd/server/identity_adapters.go"
+        "backend/cmd/server/identity_adapters.go",
+        "backend/internal/booking/room_disable.go",
+        "backend/migrations/014_room_disable.sql",
+        "backend/migrations/015_room_enable.sql"
       ],
       "verification_files": [
         "backend/internal/classroom/catalog_integration_test.go",
-        "docs/implementation/m2-issue-14.md"
+        "docs/implementation/m2-issue-14.md",
+        "backend/cmd/server/room_disable_test.go",
+        "docs/implementation/room-disable.md"
       ],
       "evidence": [
-        "2026-12-03: isolated MySQL verified directory provisioning/replay, preserved lifecycle, report scope, and rollback of a conflicting manifest. Management writes and final M3 adapter acceptance remain open."
+        "2026-12-03: isolated MySQL verified directory provisioning/replay, preserved lifecycle, report scope, and rollback of a conflicting manifest. Management writes and final M3 adapter acceptance remain open.",
+        "2026-12-08: room re-enable added (POST /api/v1/admin/rooms/{id}/enable, migration 015). Isolated MySQL and packaged Chrome verified room.enable permission and area checks, ROOM_UNDER_MAINTENANCE until M3 release, same room identity, seats and disable history kept, and the seat bookable again. Team manual acceptance pending. See docs/implementation/room-disable.md."
       ],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1297,6 +1303,7 @@
         "backend/cmd/server/identity_adapters.go",
         "backend/internal/booking/room_disable.go",
         "backend/migrations/014_room_disable.sql",
+        "backend/migrations/015_room_enable.sql",
         "frontend/src/modules/m2/pages/room-admin-page.tsx",
         "contracts/m2.openapi.json"
       ],
@@ -1310,7 +1317,8 @@
       ],
       "evidence": [
         "The 2026-12-03 isolated MySQL test verifies disabled/retired directory reads and report scope. On 2026-12-04 SQL-backed resource HTTP tests verified disabled stays unbookable after release. Full opening-rule, safe disable mutations and three-module lifecycle acceptance have not run.",
-        "2026-12-06: ordinary and forced room disable tested with scoped accounts. Packaged HTTP/MySQL verified future booking/activity cancellation and M3 acceptance preserving DISABLED. Controlled-clock HTTP/MySQL covered checked-in bookings and in-progress activities without a new violation. See docs/implementation/room-disable.md."
+        "2026-12-06: ordinary and forced room disable tested with scoped accounts. Packaged HTTP/MySQL verified future booking/activity cancellation and M3 acceptance preserving DISABLED. Controlled-clock HTTP/MySQL covered checked-in bookings and in-progress activities without a new violation. See docs/implementation/room-disable.md.",
+        "2026-12-08: explicit room re-enable closes the gap reported in PR #18 acceptance. Full seven-database gate passed on isolated MySQL; see docs/implementation/room-disable.md."
       ],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",

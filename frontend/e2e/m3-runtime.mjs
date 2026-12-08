@@ -259,6 +259,24 @@ async function threeModules() {
   assert.equal(await seatAvailable(), false, 'repair acceptance must preserve administrative disable')
   console.log('Administrator disabled', roomID, 'via packaged UI. Booking', secondBooking.id,
     'cancelled; activity', secondActivity.id, 'cancelled and released; independent repair acceptance preserved DISABLED.')
+  const enablePath = '/api/v1/admin/rooms/' + roomID + '/enable'
+  await assert.rejects(api(reporter, enablePath, {reason:'检修完成'}), /HTTP 403 FORBIDDEN/)
+  const reopen = await chromium.launch({executablePath:process.env.M3_CHROME_BIN || undefined})
+  try {
+    const page = await reopen.newPage({baseURL, storageState:await admin.http.storageState()})
+    await page.goto('/m2/rooms/admin')
+    await page.getByLabel('辖区教室').selectOption(roomID)
+    await page.getByLabel('启用原因').fill('检修完成，恢复开放')
+    await page.getByRole('button', {name:'重新启用教室',exact:true}).click()
+    await page.getByText(/已重新启用/).waitFor()
+  } finally {
+    await reopen.close()
+  }
+  assert.equal((await api(admin, enablePath, {reason:'重复请求'})).status, 'ACTIVE')
+  assert.equal(await seatAvailable(), true, 'enabling must restore the same seat')
+  await api(reporter, '/api/v1/m1/bookings', bookingInput)
+  console.log('Administrator enabled', roomID, 'via packaged UI after repair acceptance; the same seat is bookable again.')
+
 
 }
 

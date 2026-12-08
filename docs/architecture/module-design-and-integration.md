@@ -182,10 +182,12 @@ D 分配、申请门槛与层级、时间参数、已有预约维修补偿、验
 
 ## 2026-11-12 M3 恢复修订候选
 
-见[评审修复记录](../implementation/m3-review-fixes.md)。M3 对明确失败的 RELEASE_SOURCE / VERSION_CONFLICT 复用现有 v1 sources HTTP 查询，独立验收人说明理由后按来源版本创建新释放操作；未知结果仍同操作 ID 核对。M3 OpenAPI 与调用方同步更新，无 M1 线协议变更。此为修复分支候选，组内评审未完成。用户已授权继续实现 INT-04 维修影响事件及 ACTIVE/DISABLED/RETIRED 候选方案，组内政策确认仍待完成。候选 v1 正式描述见 `contracts/resource-maintenance.openapi.json`：M1 在阻塞事务快照精确 M2 来源，通过独立服务身份 HTTP 投递；M2 持久接收去重，未来活动取消、进行中活动终止，自己的来源释放确认后收敛终态。未知结果保留原键；迟到事件不扩大至新活动。生命周期显式状态优先，旧 active=false 不解释为 DISABLED；停用可维修，释放不启用资源。新增 011 迁移保存两侧事件；双方自动测试见修复记录，人工联合验收未执行。ENDED/ROOM_DISABLED 事件仍未交付。
+见[评审修复记录](../implementation/m3-review-fixes.md)。M3 对明确失败的 RELEASE_SOURCE / VERSION_CONFLICT 复用现有 v1 sources HTTP 查询，独立验收人说明理由后按来源版本创建新释放操作；未知结果仍同操作 ID 核对。M3 OpenAPI 与调用方同步更新，无 M1 线协议变更。此为修复分支候选，组内评审未完成。用户已授权继续实现 INT-04 维修影响事件及 ACTIVE/DISABLED/RETIRED 候选方案，组内政策确认仍待完成。候选 v1 正式描述见 `contracts/resource-maintenance.openapi.json`：M1 在阻塞事务快照精确 M2 来源，通过独立服务身份 HTTP 投递；M2 持久接收去重，未来活动取消、进行中活动终止，自己的来源释放确认后收敛终态。未知结果保留原键；迟到事件不扩大至新活动。生命周期以显式 status 为准且必须与 active 一致；两者矛盾或缺少 status 且 active=false 时按 UNKNOWN 处理，不解释为 DISABLED（2026-11-12 版曾写“显式状态优先、矛盾未定义”，已被此规则取代）。停用可维修，释放不启用资源。新增 011 迁移保存两侧事件；双方自动测试见修复记录，人工联合验收未执行。STARTED、ENDED 与 ROOM_DISABLED 事件均已实现投递，停用部分见下节。
 
 ### 教室管理员停用（INT-04 与 D-02.2）
 
-教室管理员通过 `GET /api/v1/admin/rooms` 查看辖区，通过 `POST /api/v1/admin/rooms/{id}/disable` 填写原因并停用。普通停用遇到有效个人预约或整室活动返回 409 和各自数量。紧急停用另需辖区内的 `room.force_disable` 权限及显式确认。旧版角色不自动获得权限。详细请求和回执见[管理员接口](../../contracts/m2.openapi.json)。
+教室管理员通过 `GET /api/v1/admin/rooms` 查看辖区，通过 `POST /api/v1/admin/rooms/{id}/disable` 填写原因并停用，通过 `POST /api/v1/admin/rooms/{id}/enable` 填写原因并重新启用已停用教室。普通停用遇到有效个人预约或整室活动返回 409 和各自数量。紧急停用另需辖区内的 `room.force_disable` 权限及显式确认；重新启用另需 `room.enable`，两者都在服务端校验辖区。旧版角色不自动获得权限。详细请求和回执见[管理员接口](../../contracts/m2.openapi.json)。
 
 停用与 M1 预约、签到、迟到扫描、M2 占用共用房间锁。锁内取服务端生效时间，目录写入 DISABLED 及操作历史，M1 取消未结束的有效预约并将精确的 M2 来源写入待投递队列，同一事务提交。此后新增预约和整室占用被拒绝。M2 按 ROOM_DISABLED 的生效时间处理原活动，已开始则终止、未开始则取消，确认释放自己的来源后记录终态。停用历史的 ID 是事件的来源 ID，来源模块是 D。M3 验收只释放维修来源。详见[停用联调记录](../implementation/room-disable.md)。
+
+重新启用与停用共用房间锁，只把 DISABLED 改回 ACTIVE 并写入启用历史，教室 ID、座位和停用历史保持不变。仍有有效 M3 维修来源时返回 409 `ROOM_UNDER_MAINTENANCE`，须先完成独立验收；重新启用不恢复已取消的预约或活动。`room_admin` 与 `emergency_room_admin` 经 015 迁移获得 `room.enable`。

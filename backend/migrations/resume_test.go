@@ -52,7 +52,7 @@ func TestInterruptedMigrationResumesAndRejectsMismatch(t *testing.T) {
 		}
 	}
 	// Simulate death after each DDL-containing migration, before recording version.
-	for _, version := range []string{"003", "004", "007", "010", "012", "013", "014"} {
+	for _, version := range []string{"003", "004", "007", "010", "012", "013", "014", "015"} {
 		t.Run(version, func(t *testing.T) {
 			clean(t)
 			if err := Apply(ctx, db); err != nil {

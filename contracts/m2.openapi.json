@@ -1165,7 +1165,7 @@
             "description": "未认证"
           },
           "403": {
-            "description": "缺少 room.disable"
+            "description": "缺少 room.disable 或 room.enable"
           }
         }
       }
@@ -1245,6 +1245,78 @@
           },
           "503": {
             "description": "存在活动但未配置影响事件投递。"
+          }
+        }
+      }
+    },
+    "/admin/rooms/{id}/enable": {
+      "post": {
+        "summary": "重新启用辖区已停用教室（保留同一身份、座位与停用历史）",
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Cookie 会话必须提供",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "data 含 roomId、status=ACTIVE。与停用共用房间锁；重复启用不新增历史。"
+          },
+          "400": {
+            "description": "原因无效。"
+          },
+          "401": {
+            "description": "未认证。"
+          },
+          "403": {
+            "description": "缺少 room.enable、辖区不符或 CSRF 无效。"
+          },
+          "404": {
+            "description": "教室不存在。"
+          },
+          "409": {
+            "description": "ROOM_UNDER_MAINTENANCE：仍有有效 M3 维修来源，须先完成独立验收；注销或状态矛盾返回 INVALID_STATE。"
           }
         }
       }
