@@ -1,6 +1,9 @@
 import type { ActionInput, ActionGateway, Order } from "./types.ts"
 
 type Pending = { key: string; input: ActionInput }
+export function isVersionConflict(error: unknown): boolean {
+ return !!error && typeof error==="object" && "status" in error && error.status===409 && "code" in error && error.code==="VERSION_CONFLICT"
+}
 export interface ActionStore { load(): Pending | undefined; save(value: Pending): void; clear(): void }
 function normalize(input: ActionInput): ActionInput {
  if (!["CONFIRM_URGENCY","DOWNGRADE_URGENCY","ASSIGN","ACCEPT_ASSIGNMENT","CANCEL","START","FINISH","REJECT_ACCEPTANCE","APPROVE_ACCEPTANCE","RETRY_RESOURCE","EVALUATE"].includes(input.action) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion<1) throw new Error("工单信息已变化，请刷新工单后重试")
@@ -58,7 +61,11 @@ export class ActionSubmission {
    this.store.clear();this.pending=undefined;this.uncertain=false;return result
   }).catch(error=>{
    const status=error && typeof error==="object" && "status" in error?Number(error.status):0
-   if(!this.uncertain && status>=400 && status<500 && status!==408 && status!==429){this.store.clear();this.pending=undefined}else this.uncertain=true
+   // The server replays a committed command before checking expectedVersion.
+   // Only this explicit conflict resolves an earlier lost response as stale.
+   if(isVersionConflict(error) || (!this.uncertain && status>=400 && status<500 && status!==408 && status!==429)){
+    this.store.clear();this.pending=undefined;this.uncertain=false
+   }else this.uncertain=true
    throw error
   }).finally(()=>{this.inFlight=undefined})
   return this.inFlight

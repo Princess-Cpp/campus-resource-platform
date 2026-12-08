@@ -75,9 +75,9 @@ func Authenticator(store *identity.Store, studentReporting bool) maintenance.Aut
 // Events stores audit facts and pending notification intent in the *business*
 // transaction. A future shared adapter can replace it without changing Report.
 // It deliberately does not send mail or claim the common outbox is delivered.
-type Events struct{}
+type Events struct{ Directory *Directory }
 
-func (Events) Append(ctx context.Context, tx *sql.Tx, c domain.Change, eventID, trace string) error {
+func (events Events) Append(ctx context.Context, tx *sql.Tx, c domain.Change, eventID, trace string) error {
 	_, e := tx.ExecContext(ctx, `INSERT INTO m3_events(event_id,workorder_id,business_version,actor_id,action,old_state,new_state,occurred_at,correlation_id,comment) VALUES (?,?,?,?,?,?,?,?,?,?)`, eventID, c.Order.ID, c.Order.Version, c.ActorID, c.Action, c.From, c.Order.State, c.At, trace, c.Comment)
 	if e != nil {
 		return e
@@ -85,7 +85,7 @@ func (Events) Append(ctx context.Context, tx *sql.Tx, c domain.Change, eventID, 
 	if c.Action == "ESCALATE" {
 		return nil
 	}
-	payload, e := json.Marshal(map[string]any{"workorderId": c.Order.ID, "roomName": c.Order.RoomName, "state": c.Order.State})
+	payload, e := json.Marshal(map[string]any{"workorderId": c.Order.ID, "roomName": c.Order.RoomName, "state": c.Order.State, "stageNumber": c.Order.Stage.Number})
 	if e != nil {
 		return e
 	}
@@ -101,6 +101,27 @@ func (Events) Append(ctx context.Context, tx *sql.Tx, c domain.Change, eventID, 
 		kind = "WORKORDER_CANCELLED"
 	}
 	recipients := map[string]string{c.Order.ReporterID: kind}
+	if events.Directory != nil && (c.Action == "REPORT" || c.Action == "FINISH") {
+		task, permission := maintenance.DispatchTask, "workorder.dispatch"
+		if c.Action == "FINISH" {
+			task, permission = maintenance.AcceptanceTask, "workorder.accept"
+		}
+		var candidates []string
+		for _, binding := range events.Directory.Staff {
+			if slices.Contains(binding.Permissions, permission) {
+				candidates = append(candidates, binding.UserID)
+			}
+		}
+		people, err := events.Directory.Store.PermissionCandidates(ctx, tx, permission, candidates)
+		if err != nil {
+			return err
+		}
+		for _, person := range people {
+			if _, exists := recipients[person.ID]; !exists && maintenance.CanReceiveTask(c.Order, events.Directory.actor(person), task) {
+				recipients[person.ID] = task
+			}
+		}
+	}
 	if c.Action != "REPORT" && c.Order.AssigneeID != "" {
 		recipients[c.Order.AssigneeID] = kind
 	}

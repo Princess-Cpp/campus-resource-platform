@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { useRequest } from "@/modules/common/use-request"
-import { ActionSubmission, actionStore } from "../action-submission"
+import { ActionSubmission, actionStore, isVersionConflict } from "../action-submission"
+import { toast } from "sonner"
 import type { ActionGateway, ActionName, OrderDetail } from "../types"
 import { ErrorBox, selectClass } from "./shared"
 
@@ -27,7 +28,12 @@ export function OrderActions({ gateway, actorId, order, changed }: { gateway:Act
   if(!controller || busy)return
   setBusy(true);setError(undefined)
   try{await controller.send(pending??{action,expectedVersion:order.version,...(action==="ASSIGN"?{assigneeId:assignee}:{}),...(action==="EVALUATE"?{score:Number(score)}:{}),comment});changed()}
-  catch(e){setError(e)}finally{setBusy(false)}
+  catch(e){
+   if(isVersionConflict(e)){
+    toast.info("工单已更新，本次操作未执行，请核对最新内容后再处理")
+    changed()
+   }else setError(e)
+  }finally{setBusy(false)}
  }
  if(!allowed.length && !pending && !controller?.problem)return null
  return <Card><CardHeader><CardTitle>处理工单</CardTitle></CardHeader><CardContent className="space-y-4">

@@ -533,6 +533,15 @@ func TestUrgentDispatchReviewPersistsAndReplays(t *testing.T) {
 					t.Fatalf("review changed dispatch or timing: %+v", got)
 				}
 			}
+			// Another tab's uncommitted key must resolve differently from the
+			// successful replay above. The client unlocks only on this exact code.
+			code, raw = h.act(order.ID, maintenance.ID(), dispatcher, review)
+			var conflict struct {
+				Error struct{ Code string } `json:"error"`
+			}
+			if code != 409 || json.Unmarshal(raw, &conflict) != nil || conflict.Error.Code != "VERSION_CONFLICT" {
+				t.Fatalf("stale review did not return a definite version conflict: %d %s", code, raw)
+			}
 			code, raw = h.request("GET", "/workorders/"+order.ID, "", dispatcher, nil)
 			detail := decode[maintenance.Detail](t, raw)
 			if code != 200 || len(detail.Timeline) != 2 || detail.Timeline[1].Action != decision.action || detail.Timeline[1].ActorID != dispatcher.Principal.ID || detail.Timeline[1].At.IsZero() || !slices.Contains(detail.AllowedActions, "ASSIGN") || slices.Contains(detail.AllowedActions, decision.action) {

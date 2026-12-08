@@ -157,14 +157,20 @@ func (s *Service) notificationApplicable(ctx context.Context, c *deliveryClaim, 
 	if e := json.Unmarshal(raw, &o); e != nil {
 		return false, e
 	}
-	if c.kind == "WORKORDER_ESCALATED" {
+	if c.kind == "WORKORDER_ESCALATED" || c.kind == DispatchTask || c.kind == AcceptanceTask {
 		var p struct {
 			StageNumber int64 `json:"stageNumber"`
 		}
 		if e := json.Unmarshal(c.payload, &p); e != nil {
 			return false, e
 		}
-		return a.Can("workorder.supervise") && a.InArea(o.Area) && p.StageNumber == o.Stage.Number && o.State != domain.Completed && o.State != domain.Cancelled, nil
+		if p.StageNumber != o.Stage.Number {
+			return false, nil
+		}
+		if c.kind != "WORKORDER_ESCALATED" {
+			return CanReceiveTask(o, a, c.kind), nil
+		}
+		return a.Can("workorder.supervise") && a.InArea(o.Area) && o.State != domain.Completed && o.State != domain.Cancelled, nil
 	}
 	if c.kind == "WORKORDER_HANDOVER" {
 		var count int

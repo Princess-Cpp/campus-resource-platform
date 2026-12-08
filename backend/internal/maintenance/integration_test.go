@@ -78,9 +78,9 @@ func setup(t *testing.T) *harness {
 	return h
 }
 func (h *harness) start() {
-	h.service = maintenance.New(h.db, h.catalog, maintenancedev.Events{})
-	h.service.Development = true
 	directory := &maintenancedev.Directory{Store: h.auth, StudentReporting: true}
+	h.service = maintenance.New(h.db, h.catalog, maintenancedev.Events{Directory: directory})
+	h.service.Development = true
 	h.service.People = directory
 	h.service.Supervisors = directory
 	h.service.Now = func() time.Time { return time.Date(2030, 1, 1, 2, 0, 0, 0, time.UTC) }

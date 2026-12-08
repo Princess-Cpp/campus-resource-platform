@@ -9,6 +9,25 @@ import (
 	"campus-resource-platform/backend/internal/maintenance/domain"
 )
 
+const (
+	DispatchTask   = "WORKORDER_DISPATCH_DUE"
+	AcceptanceTask = "WORKORDER_ACCEPTANCE_DUE"
+)
+
+// CanReceiveTask uses the same area and separation rules as the action API.
+func CanReceiveTask(o domain.Order, a domain.Actor, kind string) bool {
+	if o.Sync != domain.Idle {
+		return false
+	}
+	switch kind {
+	case DispatchTask:
+		return o.State == domain.Reported && canAct(o, a, "ASSIGN")
+	case AcceptanceTask:
+		return o.State == domain.AwaitingAcceptance && canAct(o, a, "APPROVE_ACCEPTANCE")
+	}
+	return false
+}
+
 type Notification struct {
 	EventID       string     `json:"eventId"`
 	WorkorderID   string     `json:"workorderId"`
@@ -34,6 +53,10 @@ type NotificationPage struct {
 // details are deliberately absent; the detail endpoint rechecks current access.
 func notificationSummary(kind string) string {
 	switch kind {
+	case DispatchTask:
+		return "辖区内有新报修，请复核并派单"
+	case AcceptanceTask:
+		return "辖区内有维修工单已完工，请独立验收"
 	case "WORKORDER_CONFIRM_URGENCY":
 		return "调度员已将报修复核为紧急"
 	case "WORKORDER_DOWNGRADE_URGENCY":
