@@ -1,0 +1,108 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "M1 教室签到屏与座位使用统计（待组内评审）",
+    "version": "0.1.0",
+    "description": "架构总约定 v0.2，基于 ace036e。按已登录用户当前权限与辖区筛选。普通预约与搜索响应不包含签到码。"
+  },
+  "servers": [{ "url": "/api/v1" }],
+  "security": [{ "session": [] }],
+  "paths": {
+    "/m1/display/rooms": {
+      "get": {
+        "summary": "查询 room.display 辖区内启用的教室，不返回签到码",
+        "responses": {
+          "200": {
+            "description": "可展示的教室列表",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["data", "correlationId"],
+              "properties": {
+                "data": { "type": "array", "items": { "$ref": "#/components/schemas/Room" } },
+                "correlationId": { "type": "string" }
+              }
+            } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/m1/display/rooms/{id}/code": {
+      "get": {
+        "summary": "展示单间授权教室的当日签到码，按 Asia/Shanghai 的校区午夜换码",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "须具备 room.display。禁止缓存、持久化或记录完整签到码。",
+            "headers": { "Cache-Control": { "schema": { "type": "string", "enum": ["private, no-store"] } } },
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["data", "correlationId"],
+              "properties": {
+                "data": {
+                  "type": "object", "required": ["roomId", "date", "code", "serverTime", "expiresAt"],
+                  "properties": {
+                    "roomId": { "type": "string" },
+                    "date": { "type": "string", "format": "date" },
+                    "code": { "type": "string", "pattern": "^[A-F0-9]{8}$" },
+                    "serverTime": { "type": "string", "format": "date-time" },
+                    "expiresAt": { "type": "string", "format": "date-time" }
+                  }
+                },
+                "correlationId": { "type": "string" }
+              }
+            } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "教室不存在、未启用或不在辖区内" }
+        }
+      }
+    },
+    "/m1/stats": {
+      "get": {
+        "summary": "查看 booking.stats 辖区内各教室当日个人座位预约汇总",
+        "parameters": [{ "name": "date", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }],
+        "responses": {
+          "200": {
+            "description": "按 Asia/Shanghai 预约开始日期聚合，含已隐藏记录。有效预约及已签到预约按计划小时计，排除取消记录。未签到违约另计，不提供个人明细。",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["data", "correlationId"],
+              "properties": {
+                "data": { "type": "array", "items": { "allOf": [
+                  { "$ref": "#/components/schemas/Room" },
+                  {
+                    "type": "object", "required": ["bookedHours", "checkedInHours", "noShows"],
+                    "properties": {
+                      "bookedHours": { "type": "integer", "minimum": 0 },
+                      "checkedInHours": { "type": "integer", "minimum": 0 },
+                      "noShows": { "type": "integer", "minimum": 0 }
+                    }
+                  }
+                ] } },
+                "correlationId": { "type": "string" }
+              }
+            } } }
+          },
+          "400": { "description": "统计日期缺失或无效" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": { "type": "apiKey", "in": "cookie", "name": "campus_session" }
+    },
+    "responses": {
+      "Unauthenticated": { "description": "未登录或会话已失效" },
+      "Forbidden": { "description": "用户未获对应权限，服务身份不可访问" }
+    },
+    "schemas": {
+      "Room": {
+        "type": "object", "required": ["id", "name", "area"],
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "area": { "type": "string" } }
+      }
+    }
+  }
+}

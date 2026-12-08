@@ -17,8 +17,6 @@ export type Booking = {
   reason: string
 }
 
-export type Notification = { eventId: string; bookingId: string; kind: string; status: string; createdAt: string }
-
 export function searchSeats(params: { startAt: Date; endAt: Date; area?: string; outlet?: boolean }) {
   const query = new URLSearchParams({ startAt: params.startAt.toISOString(), endAt: params.endAt.toISOString() })
   if (params.area) query.set("area", params.area)
@@ -55,8 +53,4 @@ export function cancelBooking(bookingId: string) {
 // 仅从本人列表移除已结束的记录；服务端保留预约、审计与违约数据。
 export function deleteBooking(bookingId: string) {
   return request<{ id: string }>(`/m1/bookings/${encodeURIComponent(bookingId)}`, { method: "DELETE" })
-}
-
-export function listNotifications() {
-  return request<Notification[] | null>("/m1/notifications").then((rows) => rows ?? [])
 }

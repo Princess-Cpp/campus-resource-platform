@@ -144,6 +144,8 @@ func (s *Service) Router(auth Authenticate, before ...gin.HandlerFunc) *gin.Engi
 		v, e := s.Notifications(c.Request.Context(), get(c))
 		s.reply(c, v, e)
 	})
+	s.registerNotificationRead(api)
+	s.registerRoomReports(api)
 	if writer, ok := s.Catalog.(roomDirectory); ok {
 		s.registerRoomAdministration(api, writer)
 	}
