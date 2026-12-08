@@ -1,6 +1,7 @@
 package main
 
 import (
+	"campus-resource-platform/backend/internal/assistant"
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/classroom"
 	"campus-resource-platform/backend/internal/common/catalog"
@@ -180,6 +181,13 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
+	assistant.Register(r, db, os.Getenv("CAMPUS_DEEPSEEK_API_KEY"), os.Getenv("CAMPUS_DEEPSEEK_MODEL"), func(req *http.Request) (*http.Cookie, error) {
+		if _, err := identityStore.AuthenticateRequest(req.Context(), req); err != nil {
+			return nil, err
+		}
+		return req.Cookie(identity.CookieName)
+	})
+	go assistant.Cleanup(ctx, db)
 	log.Printf("M1 development server on %s", addr)
 	log.Fatal((&http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 }
