@@ -131,16 +131,24 @@
       "implementation_files": [
         "backend/internal/booking",
         "backend/migrations/001_m1.sql",
-        "frontend/src/main.tsx"
+        "frontend/src/main.tsx",
+        "backend/internal/booking/room_reports.go",
+        "backend/migrations/016_core_permissions.sql",
+        "frontend/src/modules/m1/pages/display-page.tsx",
+        "frontend/src/modules/m1/pages/stats-page.tsx",
+        "contracts/m1.openapi.json"
       ],
       "verification_files": [
         "backend/internal/booking/service_test.go",
-        "docs/implementation/m1-code.md"
+        "docs/implementation/m1-code.md",
+        "backend/internal/booking/room_reports_test.go",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "go test ./... passed",
         "frontend npm run build passed",
-        "local MySQL health/search/booking/idempotency smoke passed"
+        "local MySQL health/search/booking/idempotency smoke passed",
+        "2026-12-08 · ace036e 本地修复工作区。受控时钟下从授权屏取得当日码，学生签到成功。运营页返回辖区预约与签到计划时长、违约次数。未核验生产屏幕。"
       ],
       "owner_module_group": "M1",
       "ownership_status": "user_stated_module_assignment",
@@ -167,16 +175,29 @@
       "implementation_files": [
         "backend/internal/booking",
         "backend/migrations/001_m1.sql",
-        "frontend/src/main.tsx"
+        "frontend/src/main.tsx",
+        "backend/internal/common/outbox/delivery.go",
+        "backend/internal/booking/notifications.go",
+        "backend/internal/classroom/notifications.go",
+        "backend/cmd/server/business_notifications.go",
+        "backend/migrations/017_business_notifications.sql",
+        "contracts/business-notifications.openapi.json",
+        "frontend/src/modules/common/business-inbox.tsx"
       ],
       "verification_files": [
         "backend/internal/booking/service_test.go",
-        "docs/implementation/m1-code.md"
+        "docs/implementation/m1-code.md",
+        "backend/internal/booking/notifications_integration_test.go",
+        "backend/internal/classroom/notifications_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "frontend/e2e/local-mail.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "go test ./... passed",
         "frontend npm run build passed",
-        "local MySQL health/search/booking/idempotency smoke passed"
+        "local MySQL health/search/booking/idempotency smoke passed",
+        "2026-12-08 · ace036e 本地修复工作区。站内消息、已读隔离和本机 SMTP 送达通过，外部邮箱未验证。"
       ],
       "owner_module_group": "M1",
       "ownership_status": "user_stated_module_assignment",
@@ -240,18 +261,23 @@
         "backend/internal/booking",
         "backend/migrations/001_m1.sql",
         "backend/migrations/003_m1_hide_bookings.sql",
-        "frontend/src/modules/m1"
+        "frontend/src/modules/m1",
+        "frontend/src/modules/m1/pages/bookings-page.tsx",
+        "frontend/src/modules/m1/pages/search-page.tsx"
       ],
       "verification_files": [
         "backend/internal/booking/service_test.go",
         "backend/internal/booking/hide_integration_test.go",
-        "docs/implementation/m1-code.md"
+        "docs/implementation/m1-code.md",
+        "backend/internal/booking/room_reports_test.go",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "go test ./... passed",
         "frontend npm run build passed",
         "local MySQL health/search/booking/idempotency smoke passed",
-        "2026-10-15 TestHideBookingKeepsRecordsAndProtectsActiveOrViolations passed on campus_m1_check (real HTTP + MySQL); failed as expected when NO_SHOW guard was removed, passed after restore"
+        "2026-10-15 TestHideBookingKeepsRecordsAndProtectsActiveOrViolations passed on campus_m1_check (real HTTP + MySQL); failed as expected when NO_SHOW guard was removed, passed after restore",
+        "2026-12-08 · ace036e 本地修复工作区。Chrome 从已取消预约复用原座位，重新选择时段并创建新记录，保留历史。"
       ],
       "owner_module_group": "M1",
       "ownership_status": "user_stated_module_assignment",
@@ -278,16 +304,24 @@
       "implementation_files": [
         "backend/internal/booking",
         "backend/migrations/001_m1.sql",
-        "frontend/src/main.tsx"
+        "frontend/src/main.tsx",
+        "backend/internal/booking/room_reports.go",
+        "backend/migrations/016_core_permissions.sql",
+        "frontend/src/modules/m1/pages/display-page.tsx",
+        "frontend/src/modules/m1/pages/stats-page.tsx",
+        "contracts/m1.openapi.json"
       ],
       "verification_files": [
         "backend/internal/booking/service_test.go",
-        "docs/implementation/m1-code.md"
+        "docs/implementation/m1-code.md",
+        "backend/internal/booking/room_reports_test.go",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "go test ./... passed",
         "frontend npm run build passed",
-        "local MySQL health/search/booking/idempotency smoke passed"
+        "local MySQL health/search/booking/idempotency smoke passed",
+        "2026-12-08 · ace036e 本地修复工作区。受控时钟下从授权屏取得当日码，学生签到成功。运营页返回辖区预约与签到计划时长、违约次数。未核验生产屏幕。"
       ],
       "owner_module_group": "M1",
       "ownership_status": "user_stated_module_assignment",
@@ -382,17 +416,27 @@
         "backend/internal/classroom",
         "backend/migrations/002_m2.sql",
         "frontend/src/modules/m2",
-        "contracts/m2.openapi.json"
+        "contracts/m2.openapi.json",
+        "backend/internal/classroom/queries.go",
+        "backend/internal/classroom/tasks.go",
+        "backend/internal/classroom/resources.go",
+        "frontend/src/modules/m2/pages/applications-page.tsx",
+        "frontend/src/modules/m2/activity.ts"
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
-        "docs/implementation/m2-code.md"
+        "docs/implementation/m2-code.md",
+        "backend/internal/classroom/activities_integration_test.go",
+        "frontend/src/modules/m2/activity.test.ts",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-14: 10 M2 real MySQL/HTTP integration tests passed with go test -race -count=1 ./...; go vet ./... passed",
         "Read-scope mutation caused TestM2HTTPWorkflowAndScopes to fail (expected 404, got 200); restored implementation passed",
         "Frontend build passed; no frontend automated tests run, manual acceptance pending",
-        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md"
+        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md",
+        "2026-12-08 · ace036e 本地修复工作区。真实 HTTP 与隔离 MySQL 验证辖区活动列表、审批字段裁剪、终止边界和资源版本冲突恢复。未知回执保持原操作。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "user_stated_module_assignment",
@@ -450,17 +494,27 @@
         "backend/internal/classroom",
         "backend/migrations/002_m2.sql",
         "frontend/src/modules/m2",
-        "contracts/m2.openapi.json"
+        "contracts/m2.openapi.json",
+        "backend/internal/classroom/queries.go",
+        "backend/internal/classroom/tasks.go",
+        "backend/internal/classroom/resources.go",
+        "frontend/src/modules/m2/pages/applications-page.tsx",
+        "frontend/src/modules/m2/activity.ts"
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
-        "docs/implementation/m2-code.md"
+        "docs/implementation/m2-code.md",
+        "backend/internal/classroom/activities_integration_test.go",
+        "frontend/src/modules/m2/activity.test.ts",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-14: 10 M2 real MySQL/HTTP integration tests passed with go test -race -count=1 ./...; go vet ./... passed",
         "Read-scope mutation caused TestM2HTTPWorkflowAndScopes to fail (expected 404, got 200); restored implementation passed",
         "Frontend build passed; no frontend automated tests run, manual acceptance pending",
-        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md"
+        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md",
+        "2026-12-08 · ace036e 本地修复工作区。真实 HTTP 与隔离 MySQL 验证辖区活动列表、审批字段裁剪、终止边界和资源版本冲突恢复。未知回执保持原操作。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "user_stated_module_assignment",
@@ -484,17 +538,27 @@
         "backend/internal/classroom",
         "backend/migrations/002_m2.sql",
         "frontend/src/modules/m2",
-        "contracts/m2.openapi.json"
+        "contracts/m2.openapi.json",
+        "backend/internal/classroom/queries.go",
+        "backend/internal/classroom/tasks.go",
+        "backend/internal/classroom/resources.go",
+        "frontend/src/modules/m2/pages/applications-page.tsx",
+        "frontend/src/modules/m2/activity.ts"
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
-        "docs/implementation/m2-code.md"
+        "docs/implementation/m2-code.md",
+        "backend/internal/classroom/activities_integration_test.go",
+        "frontend/src/modules/m2/activity.test.ts",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-14: 10 M2 real MySQL/HTTP integration tests passed with go test -race -count=1 ./...; go vet ./... passed",
         "Read-scope mutation caused TestM2HTTPWorkflowAndScopes to fail (expected 404, got 200); restored implementation passed",
         "Frontend build passed; no frontend automated tests run, manual acceptance pending",
-        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md"
+        "Formal catalog/master data, approver reassignment, M3 impact integration and external notification delivery remain unimplemented; SQL identity/login is integrated; see m2-code.md",
+        "2026-12-08 · ace036e 本地修复工作区。真实 HTTP 与隔离 MySQL 验证辖区活动列表、审批字段裁剪、终止边界和资源版本冲突恢复。未知回执保持原操作。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "user_stated_module_assignment",
@@ -552,20 +616,33 @@
         "backend/internal/classroom",
         "backend/migrations/002_m2.sql",
         "frontend/src/modules/m2",
-        "contracts/m2.openapi.json"
+        "contracts/m2.openapi.json",
+        "backend/internal/common/outbox/delivery.go",
+        "backend/internal/booking/notifications.go",
+        "backend/internal/classroom/notifications.go",
+        "backend/cmd/server/business_notifications.go",
+        "backend/migrations/017_business_notifications.sql",
+        "contracts/business-notifications.openapi.json",
+        "frontend/src/modules/common/business-inbox.tsx"
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
         "backend/internal/classroom/maintenance_impacts_test.go",
         "docs/implementation/m2-code.md",
-        "docs/implementation/m2-issue-14.md"
+        "docs/implementation/m2-issue-14.md",
+        "backend/internal/booking/notifications_integration_test.go",
+        "backend/internal/classroom/notifications_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "frontend/e2e/local-mail.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-14: 10 M2 real MySQL/HTTP integration tests passed with go test -race -count=1 ./...; go vet ./... passed",
         "Read-scope mutation caused TestM2HTTPWorkflowAndScopes to fail (expected 404, got 200); restored implementation passed",
         "Frontend build passed; no frontend automated tests run, manual acceptance pending",
         "SQL identity/login is integrated.",
-        "2026-12-03, ed8a525 + #14 patch: receiving the maintenance event twice over HTTP writes one MAINTENANCE_CANCEL audit and outbox entry; external notification delivery and approver reassignment remain open."
+        "2026-12-03, ed8a525 + #14 patch: receiving the maintenance event twice over HTTP writes one MAINTENANCE_CANCEL audit and outbox entry; external notification delivery and approver reassignment remain open.",
+        "2026-12-08 · ace036e 本地修复工作区。站内消息、已读隔离和本机 SMTP 送达通过，外部邮箱未验证。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "user_stated_module_assignment",
@@ -669,7 +746,10 @@
         "frontend/src/modules/m3/pages/detail-page.tsx",
         "frontend/src/modules/m3/pages/orders-page.tsx",
         "frontend/src/modules/m3/navigation.ts",
-        "frontend/src/modules/m3/use-navigation.ts"
+        "frontend/src/modules/m3/use-navigation.ts",
+        "backend/internal/maintenance/dev/adapters.go",
+        "backend/internal/identity/permission_directory.go",
+        "backend/internal/maintenance/notification_delivery.go"
       ],
       "verification_files": [
         "backend/internal/maintenance/domain/workorder_test.go",
@@ -688,7 +768,9 @@
         "docs/implementation/m3-integration-gaps.md",
         "frontend/src/modules/m3/navigation.test.ts",
         "frontend/e2e/m3-runtime.mjs",
-        "docs/implementation/m3-urgency-and-delivery.md"
+        "docs/implementation/m3-urgency-and-delivery.md",
+        "backend/internal/maintenance/task_notifications_integration_test.go",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only).",
@@ -699,7 +781,8 @@
         "2026-10-23 round 5: reproduced and repaired current repairer-area revocation in M3 assigned list/detail/actions and inbox link. TestNotificationRevokedAreaAlsoRemovesBusinessAccess passed with actual Cookie/MySQL after failing against old behavior. See docs/implementation/m3-notifications.md; manual acceptance pending.",
         "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md.",
         "2026-12-01: Dispatcher urgency review preserves the reported value, deadline and workorder state. Real HTTP/MySQL verified permission, idempotency, decision history and first assignment. The packaged browser test verified review across dispatcher/reporter sessions. See docs/implementation/m3-urgency-and-delivery.md.",
-        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain)."
+        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain).",
+        "2026-12-08 · ace036e 本地修复工作区。断网、另一标签完成复核及明确版本冲突后恢复派单。新增辖区待派单与独立验收消息，撤权和维修参与史检查通过。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -791,7 +874,11 @@
         "frontend/src/modules/m3/pages/detail-page.tsx",
         "frontend/src/modules/m3/pages/orders-page.tsx",
         "frontend/src/modules/m3/navigation.ts",
-        "frontend/src/modules/m3/use-navigation.ts"
+        "frontend/src/modules/m3/use-navigation.ts",
+        "frontend/src/modules/m3/action-submission.ts",
+        "backend/internal/maintenance/dev/adapters.go",
+        "backend/internal/identity/permission_directory.go",
+        "backend/internal/maintenance/notification_delivery.go"
       ],
       "verification_files": [
         "backend/internal/maintenance/domain/workorder_test.go",
@@ -804,7 +891,11 @@
         "docs/implementation/m3-delivery-candidate.md",
         "docs/implementation/m3-integration-gaps.md",
         "frontend/src/modules/m3/navigation.test.ts",
-        "docs/implementation/m3-review-fixes.md"
+        "docs/implementation/m3-review-fixes.md",
+        "backend/internal/maintenance/task_notifications_integration_test.go",
+        "backend/internal/maintenance/dispatch_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only).",
@@ -813,7 +904,8 @@
         "2026-10-22 round 3, base 359f0b7: Go race 67 top-level + 18 subtests passed, zero failures/skips; frontend 26 tests and build passed. Wrong-business receipt and wrong-source release mutations failed as expected; restored 16 repair integration tests passed. Persisted finish/acceptance history, independent acceptance, rejection/rework, own-source release and failure safety passed; manual acceptance pending. Browser completed a fictional workflow. Manual acceptance and team review pending; local changes only, no commit/push. See docs/implementation/m3-repair-recovery.md.",
         "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md.",
         "2026-11-12: review-fix candidate on codex/m3-review-fixes; isolated MySQL/HTTP regression and mutation probes recorded in docs/implementation/m3-review-fixes.md. Team review, browser acceptance and production deployment remain pending.",
-        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain)."
+        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain).",
+        "2026-12-08 · ace036e 本地修复工作区。断网、另一标签完成复核及明确版本冲突后恢复派单。新增辖区待派单与独立验收消息，撤权和维修参与史检查通过。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -971,7 +1063,9 @@
         "frontend/src/modules/m3/pages/operations-page.tsx",
         "frontend/src/modules/m3/operations.ts",
         "frontend/src/modules/m3/navigation.ts",
-        "frontend/src/modules/m3/use-navigation.ts"
+        "frontend/src/modules/m3/use-navigation.ts",
+        "backend/internal/identity/seed.go",
+        "backend/migrations/016_core_permissions.sql"
       ],
       "verification_files": [
         "frontend/src/modules/m3/reporting.test.ts",
@@ -992,7 +1086,10 @@
         "docs/implementation/m3-notifications.md",
         "docs/implementation/m3-delivery-candidate.md",
         "docs/implementation/m3-integration-gaps.md",
-        "frontend/src/modules/m3/navigation.test.ts"
+        "frontend/src/modules/m3/navigation.test.ts",
+        "backend/internal/identity/integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-22：新增报修/本人查询前端及显式示例适配器；M3前端11测试通过，浏览器预览操作和构建通过。无SQL/API/权限接入，真实业务集成not_run；组内schema/公共接口仍待评审。见 docs/local-review/2026-10-22-m3-round1-frontend.md。",
@@ -1002,7 +1099,8 @@
         "2026-10-22 round 4, base f968b8f: Go race 77 top-level +18 subtests passed, zero failures/skips; frontend 30 tests, TypeScript/Vite build, go vet and backend build passed. Rating-owner and stage-duplication mutations failed as expected, restored 10 new integration tests passed. Scoped basic aggregate metrics and escalation page implemented. Explicit timing samples, completed-order accumulated repair/acceptance, unrated exclusion, cancelled separation and recorded-overdue denominator verified; advanced reporting postponed. Browser verified fictional rating, supervisor escalation and aggregates. Development adapters, policy/schema team review and manual acceptance remain pending; no commit/push/merge. See docs/implementation/m3-evaluation-operations.md.",
         "2026-10-22 subsequent delivery: user authorized checking and uploading round 4 to the existing team feat/m3-reporting branch. Reviewed product-source hashes match the tested snapshot; only publication documentation/evidence changed. No merge/deployment or team-policy approval is implied. See docs/local-review/2026-10-22-m3-round4-prepublish.md.",
         "2026-10-23 round 5: reproduced and repaired current repairer-area revocation in M3 assigned list/detail/actions and inbox link. TestNotificationRevokedAreaAlsoRemovesBusinessAccess passed with actual Cookie/MySQL after failing against old behavior. See docs/implementation/m3-notifications.md; manual acceptance pending.",
-        "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md."
+        "2026-10-23 local review closeout, base f647faa + uncommitted patch: full Go race 91 top-level +18 subtests, frontend 35 tests, vet/build passed with no failures/skips. Default npm test discovers all frontend tests; M3 permission menu uses effective server session for sidebar/home, 5 menu tests and a private mutation (4 expected failures) verified. AI browser operation with fictional reporter/dispatcher/repairer/independent acceptor completed two same-room orders: A complete + B awaiting kept search empty; both complete restored 2 seats; reporter rated A once. Team human signoff remains not_run, shared adapters and INT-04 remain open; no commit/push/merge/deploy. See docs/implementation/m3-delivery-candidate.md.",
+        "2026-12-08 · ace036e 本地修复工作区。开发种子新增第二维修员、主管和运营权限。授权查询和学生拒绝访问已测，正式目录与角色管理另行跟踪。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -1038,7 +1136,9 @@
         "frontend/src/modules/m3/pages/detail-page.tsx",
         "frontend/src/modules/m3/operations.ts",
         "frontend/src/modules/m3/transport.ts",
-        "backend/internal/maintenance/recovery.go"
+        "backend/internal/maintenance/recovery.go",
+        "backend/internal/identity/seed.go",
+        "backend/migrations/016_core_permissions.sql"
       ],
       "verification_files": [
         "backend/internal/maintenance/domain/workorder_test.go",
@@ -1048,7 +1148,10 @@
         "frontend/src/modules/m3/actions.test.ts",
         "contracts/m3.openapi.json",
         "docs/implementation/m3-evaluation-operations.md",
-        "docs/implementation/m3-review-fixes.md"
+        "docs/implementation/m3-review-fixes.md",
+        "backend/internal/identity/integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only).",
@@ -1057,7 +1160,8 @@
         "2026-10-22 round 4, base f968b8f: Go race 77 top-level +18 subtests passed, zero failures/skips; frontend 30 tests, TypeScript/Vite build, go vet and backend build passed. Rating-owner and stage-duplication mutations failed as expected, restored 10 new integration tests passed. Persistent per-stage escalation, threshold boundary, concurrent/restart deduplication, reassignment/rework timing, unresolved-resource exclusion, missing-supervisor exceptions and same-event routing recovery verified. Shared scheduler integration pending. Browser verified fictional rating, supervisor escalation and aggregates. Development adapters, policy/schema team review and manual acceptance remain pending; no commit/push/merge. See docs/implementation/m3-evaluation-operations.md.",
         "2026-10-22 subsequent delivery: user authorized checking and uploading round 4 to the existing team feat/m3-reporting branch. Reviewed product-source hashes match the tested snapshot; only publication documentation/evidence changed. No merge/deployment or team-policy approval is implied. See docs/local-review/2026-10-22-m3-round4-prepublish.md.",
         "2026-11-12: review-fix candidate on codex/m3-review-fixes; isolated MySQL/HTTP regression and mutation probes recorded in docs/implementation/m3-review-fixes.md. Team review, browser acceptance and production deployment remain pending.",
-        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain)."
+        "2026-10-21: go test -race -count=1 -cover ./internal/m3/domain passed (domain rules only; directory later moved to internal/maintenance/domain).",
+        "2026-12-08 · ace036e 本地修复工作区。开发种子新增第二维修员、主管和运营权限。授权查询和学生拒绝访问已测，正式目录与角色管理另行跟踪。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -1109,7 +1213,8 @@
         "frontend/src/modules/m3/pages/notifications-page.tsx",
         "frontend/src/modules/m3/types.ts",
         "frontend/src/modules/m3/module.tsx",
-        "frontend/src/modules/m3/live.tsx"
+        "frontend/src/modules/m3/live.tsx",
+        "backend/internal/identity/permission_directory.go"
       ],
       "verification_files": [
         "backend/internal/maintenance/integration_test.go",
@@ -1131,7 +1236,10 @@
         "docs/implementation/m3-notifications.md",
         "docs/local-review/2026-10-23-m3-round5-prepublish.md",
         "docs/implementation/m3-acceptance.md",
-        "docs/local-review/2026-10-23-m3-round6-prepublish.md"
+        "docs/local-review/2026-10-23-m3-round6-prepublish.md",
+        "backend/internal/maintenance/task_notifications_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-22后续：基于main@aff197a，后端39顶层+18子测试通过，0失败/跳过，前端17测试及构建通过；归属/幂等破坏测试如期失败并恢复通过。仅本地M3审计事实与PENDING通知意图同事务，真实MySQL故障触发器验证整笔回滚；公共库、收件人完整规则、真实投递及重试not_run。 浏览器实际提交、刷新和筛选通过，人工验收待进行；见 docs/implementation/m3-reporting.md。",
@@ -1142,7 +1250,8 @@
         "2026-10-23 round 5, base 5fd6cc7: Go race 90 top-level +18 subtests passed, zero failures/skips; frontend 30 tests/build, go vet and backend build passed. Real loopback SMTP accepted DATA; lost acceptance reply retries used the same Message-ID without replaying business. Inbox owner/read isolation, bounded retries, leases/restart, reassignment, disabled/revoked area and obsolete escalation tested. Owner-filter and late-lease-ack mutations failed for expected business behavior; restored 12 M3 notification tests passed. Browser marked one fictional supervisor message read (2 to 1 unread) and filtered it. Only M3 inbox and development SMTP/recipient/job adapters; shared M2 outbox/runner/audit, M1/M2 shared notification integration, production verified email, INT-04 and manual/team acceptance remain open. Local only, no commit/push/merge/deploy. See docs/implementation/m3-notifications.md.",
         "2026-10-23 subsequent authorized publication: user requested checking and uploading to the existing team feat/m3-reporting branch. Review reproduced premature START notification success before resource confirmation; summaries now describe pending block/release, with a new real M1 HTTP/MySQL regression. Latest full race: 91 top-level +18 subtests passed, zero failures/skips, M3 application 81.3% coverage; vet/build passed. Two behavior mutations failed as expected, restored 13 notification tests passed. Frontend source hashes match prior 30-test/build snapshot. Team/schema/public-policy approval, formal human business acceptance, remote CI and deployment are not implied. See docs/local-review/2026-10-23-m3-round5-prepublish.md.",
         "2026-10-23 round 6, base 5137d28: reproducible local delivery runner executed full real MySQL/M1 HTTP/SMTP suite: 91 top-level +18 subtests passed, zero failures/skips, six tested packages and eight critical workflows present; vet/backend build/frontend 30 tests and Vite build passed. Five runner tests passed; actual missing/wrong-database invocations rejected with exit 2; removing skip guard in a private copy failed its behavior test, original passed. This is local verification only; shared runner/outbox, fresh database, single-app packaging, backup/restore, manual/team/INT-04 acceptance, remote CI and deployment remain unverified. See docs/implementation/m3-acceptance.md. No business/schema changes or commit/push.",
-        "2026-10-23 authorized round-6 delivery: user approved submitting to existing team feat/m3-reporting branch. Prepublish review tightened full DSN matching and nonzero frontend test/skip checks, with 6 checker tests and two failed-as-expected mutations/restored pass. Initial frontend summary-format mismatch was retained as failed; after supporting Node default and TAP summaries, the complete runner passed 91 backend top-level +18 subtests and 30 frontend tests, zero failures/skips, plus vet/build. Application/schema/contract source unchanged; local packaging/empty migration/31-table test-only restore evidence retained with empty-business-table limitation. Team/manual/INT-04 acceptance, production and remote CI not inferred. See docs/local-review/2026-10-23-m3-round6-prepublish.md."
+        "2026-10-23 authorized round-6 delivery: user approved submitting to existing team feat/m3-reporting branch. Prepublish review tightened full DSN matching and nonzero frontend test/skip checks, with 6 checker tests and two failed-as-expected mutations/restored pass. Initial frontend summary-format mismatch was retained as failed; after supporting Node default and TAP summaries, the complete runner passed 91 backend top-level +18 subtests and 30 frontend tests, zero failures/skips, plus vet/build. Application/schema/contract source unchanged; local packaging/empty migration/31-table test-only restore evidence retained with empty-business-table limitation. Team/manual/INT-04 acceptance, production and remote CI not inferred. See docs/local-review/2026-10-23-m3-round6-prepublish.md.",
+        "2026-12-08 · ace036e 本地修复工作区。断网、另一标签完成复核及明确版本冲突后恢复派单。新增辖区待派单与独立验收消息，撤权和维修参与史检查通过。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "user_stated_module_assignment",
@@ -1206,12 +1315,16 @@
         "backend/cmd/server/identity_adapters.go",
         "backend/internal/booking/http.go",
         "backend/internal/classroom/http.go",
-        "backend/migrations/005_identity.sql"
+        "backend/migrations/005_identity.sql",
+        "backend/internal/identity/seed.go",
+        "backend/migrations/016_core_permissions.sql"
       ],
       "verification_files": [
         "backend/internal/identity/integration_test.go",
         "backend/internal/classroom/integration_test.go",
-        "docs/implementation/identity-code.md"
+        "docs/implementation/identity-code.md",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-15: SQL RBAC and department/area/contact scopes are loaded on every authenticated request; role permission removal was visible on the next session request",
@@ -1219,7 +1332,8 @@
         "Temporarily disabling the booking.create HTTP check made TestSQLIdentityHTTPAndModuleIsolation fail with 200 RESERVED; restored implementation passed",
         "M1 internal service routes reject SQL users and reject service credentials supplied through browser cookies",
         "Existing M2 scope, self-approval and out-of-area integration tests passed with the SQL identity adapter present",
-        "Role/scope management UI, authorization audit and complete M3/system roles remain unimplemented"
+        "Role/scope management UI, authorization audit and complete M3/system roles remain unimplemented",
+        "2026-12-08 · ace036e 本地修复工作区。开发种子新增第二维修员、主管和运营权限。授权查询和学生拒绝访问已测，正式目录与角色管理另行跟踪。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1372,7 +1486,14 @@
         "frontend/src/modules/m3/transport.ts",
         "frontend/src/modules/m3/types.ts",
         "frontend/src/modules/m3/module.tsx",
-        "frontend/src/modules/m3/live.tsx"
+        "frontend/src/modules/m3/live.tsx",
+        "backend/internal/common/outbox/delivery.go",
+        "backend/internal/booking/notifications.go",
+        "backend/internal/classroom/notifications.go",
+        "backend/cmd/server/business_notifications.go",
+        "backend/migrations/017_business_notifications.sql",
+        "contracts/business-notifications.openapi.json",
+        "frontend/src/modules/common/business-inbox.tsx"
       ],
       "verification_files": [
         "backend/internal/maintenance/notifications_integration_test.go",
@@ -1381,11 +1502,17 @@
         "backend/internal/notification/smtp_test.go",
         "contracts/m3.openapi.json",
         "docs/implementation/m3-notifications.md",
-        "docs/local-review/2026-10-23-m3-round5-prepublish.md"
+        "docs/local-review/2026-10-23-m3-round5-prepublish.md",
+        "backend/internal/booking/notifications_integration_test.go",
+        "backend/internal/classroom/notifications_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "frontend/e2e/local-mail.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-23 round 5, base 5fd6cc7: Go race 90 top-level +18 subtests passed, zero failures/skips; frontend 30 tests/build, go vet and backend build passed. Real loopback SMTP accepted DATA; lost acceptance reply retries used the same Message-ID without replaying business. Inbox owner/read isolation, bounded retries, leases/restart, reassignment, disabled/revoked area and obsolete escalation tested. Owner-filter and late-lease-ack mutations failed for expected business behavior; restored 12 M3 notification tests passed. Browser marked one fictional supervisor message read (2 to 1 unread) and filtered it. Only M3 inbox and development SMTP/recipient/job adapters; shared M2 outbox/runner/audit, M1/M2 shared notification integration, production verified email, INT-04 and manual/team acceptance remain open. Local only, no commit/push/merge/deploy. See docs/implementation/m3-notifications.md.",
-        "2026-10-23 subsequent authorized publication: user requested checking and uploading to the existing team feat/m3-reporting branch. Review reproduced premature START notification success before resource confirmation; summaries now describe pending block/release, with a new real M1 HTTP/MySQL regression. Latest full race: 91 top-level +18 subtests passed, zero failures/skips, M3 application 81.3% coverage; vet/build passed. Two behavior mutations failed as expected, restored 13 notification tests passed. Frontend source hashes match prior 30-test/build snapshot. Team/schema/public-policy approval, formal human business acceptance, remote CI and deployment are not implied. See docs/local-review/2026-10-23-m3-round5-prepublish.md."
+        "2026-10-23 subsequent authorized publication: user requested checking and uploading to the existing team feat/m3-reporting branch. Review reproduced premature START notification success before resource confirmation; summaries now describe pending block/release, with a new real M1 HTTP/MySQL regression. Latest full race: 91 top-level +18 subtests passed, zero failures/skips, M3 application 81.3% coverage; vet/build passed. Two behavior mutations failed as expected, restored 13 notification tests passed. Frontend source hashes match prior 30-test/build snapshot. Team/schema/public-policy approval, formal human business acceptance, remote CI and deployment are not implied. See docs/local-review/2026-10-23-m3-round5-prepublish.md.",
+        "2026-12-08 · ace036e 本地修复工作区。站内消息、已读隔离和本机 SMTP 送达通过，外部邮箱未验证。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1418,7 +1545,14 @@
         "frontend/src/modules/m3/transport.ts",
         "frontend/src/modules/m3/types.ts",
         "frontend/src/modules/m3/module.tsx",
-        "frontend/src/modules/m3/live.tsx"
+        "frontend/src/modules/m3/live.tsx",
+        "backend/internal/common/outbox/delivery.go",
+        "backend/internal/booking/notifications.go",
+        "backend/internal/classroom/notifications.go",
+        "backend/cmd/server/business_notifications.go",
+        "backend/migrations/017_business_notifications.sql",
+        "contracts/business-notifications.openapi.json",
+        "frontend/src/modules/common/business-inbox.tsx"
       ],
       "verification_files": [
         "backend/internal/maintenance/notifications_integration_test.go",
@@ -1427,11 +1561,17 @@
         "backend/internal/notification/smtp_test.go",
         "contracts/m3.openapi.json",
         "docs/implementation/m3-notifications.md",
-        "docs/local-review/2026-10-23-m3-round5-prepublish.md"
+        "docs/local-review/2026-10-23-m3-round5-prepublish.md",
+        "backend/internal/booking/notifications_integration_test.go",
+        "backend/internal/classroom/notifications_integration_test.go",
+        "frontend/e2e/m3-runtime.mjs",
+        "frontend/e2e/local-mail.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "2026-10-23 round 5, base 5fd6cc7: Go race 90 top-level +18 subtests passed, zero failures/skips; frontend 30 tests/build, go vet and backend build passed. Real loopback SMTP accepted DATA; lost acceptance reply retries used the same Message-ID without replaying business. Inbox owner/read isolation, bounded retries, leases/restart, reassignment, disabled/revoked area and obsolete escalation tested. Owner-filter and late-lease-ack mutations failed for expected business behavior; restored 12 M3 notification tests passed. Browser marked one fictional supervisor message read (2 to 1 unread) and filtered it. Only M3 inbox and development SMTP/recipient/job adapters; shared M2 outbox/runner/audit, M1/M2 shared notification integration, production verified email, INT-04 and manual/team acceptance remain open. Local only, no commit/push/merge/deploy. See docs/implementation/m3-notifications.md.",
-        "2026-10-23 subsequent authorized publication: user requested checking and uploading to the existing team feat/m3-reporting branch. Review reproduced premature START notification success before resource confirmation; summaries now describe pending block/release, with a new real M1 HTTP/MySQL regression. Latest full race: 91 top-level +18 subtests passed, zero failures/skips, M3 application 81.3% coverage; vet/build passed. Two behavior mutations failed as expected, restored 13 notification tests passed. Frontend source hashes match prior 30-test/build snapshot. Team/schema/public-policy approval, formal human business acceptance, remote CI and deployment are not implied. See docs/local-review/2026-10-23-m3-round5-prepublish.md."
+        "2026-10-23 subsequent authorized publication: user requested checking and uploading to the existing team feat/m3-reporting branch. Review reproduced premature START notification success before resource confirmation; summaries now describe pending block/release, with a new real M1 HTTP/MySQL regression. Latest full race: 91 top-level +18 subtests passed, zero failures/skips, M3 application 81.3% coverage; vet/build passed. Two behavior mutations failed as expected, restored 13 notification tests passed. Frontend source hashes match prior 30-test/build snapshot. Team/schema/public-policy approval, formal human business acceptance, remote CI and deployment are not implied. See docs/local-review/2026-10-23-m3-round5-prepublish.md.",
+        "2026-12-08 · ace036e 本地修复工作区。站内消息、已读隔离和本机 SMTP 送达通过，外部邮箱未验证。"
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1696,17 +1836,28 @@
       "verification_status": "local_integrated_http_mysql_passed_manual_pending",
       "implementation_files": [
         "backend/internal/classroom/service.go",
-        "backend/internal/booking/resources.go"
+        "backend/internal/booking/resources.go",
+        "backend/internal/classroom/queries.go",
+        "backend/internal/classroom/tasks.go",
+        "backend/internal/classroom/resources.go",
+        "frontend/src/modules/m2/pages/applications-page.tsx",
+        "frontend/src/modules/m2/activity.ts",
+        "contracts/m2.openapi.json"
       ],
       "verification_files": [
         "backend/internal/classroom/integration_test.go",
         "docs/implementation/m2-code.md",
-        "docs/implementation/m1-m2-m3-integration.md"
+        "docs/implementation/m1-m2-m3-integration.md",
+        "backend/internal/classroom/activities_integration_test.go",
+        "frontend/src/modules/m2/activity.test.ts",
+        "frontend/e2e/m3-runtime.mjs",
+        "docs/implementation/core-workflows.md"
       ],
       "evidence": [
         "M2 final approval calls M1 operations/receipt over HTTP and records APPROVED only after confirmation.",
         "Tests cover approval, conflict, deadline, response-loss/Service rebuild and source release; manual acceptance and contract review remain open.",
-        "2026-12-06: unified commit bfdcf9f passed packaged three-module HTTP/MySQL with the SQL catalog, classroom approval, automatic maintenance cancellation and independent seat restoration. See docs/implementation/m1-m2-m3-integration.md."
+        "2026-12-06: unified commit bfdcf9f passed packaged three-module HTTP/MySQL with the SQL catalog, classroom approval, automatic maintenance cancellation and independent seat restoration. See docs/implementation/m1-m2-m3-integration.md.",
+        "2026-12-08 · ace036e 本地修复工作区。真实 HTTP 与隔离 MySQL 验证辖区活动列表、审批字段裁剪、终止边界和资源版本冲突恢复。未知回执保持原操作。"
       ],
       "owner_module_group": "M2",
       "ownership_status": "proposed_pending_review",

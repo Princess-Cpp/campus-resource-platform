@@ -109,7 +109,7 @@ M1：RESERVED → CHECKED_IN → FINISHED；合法取消或维修/停用终止�
 
 ### INT-03/04：追溯和既有使用
 
-每次写入记录来源、业务 ID、操作和 correlationId。M3/资源端产生 ROOM_MAINTENANCE_STARTED、ROOM_MAINTENANCE_ENDED 或 ROOM_DISABLED 影响事件，事件字段至少 eventId、roomId、sourceModule、sourceBusinessId、occurredAt、sourceVersion。建议事件按版本持久化，通过授权 HTTP 消费入口和接收回执投递，具体事件端点与顺序协议需双方另行评审并写入 OpenAPI。
+每次写入记录来源、业务 ID、操作和 correlationId。当前资源端产生 ROOM_MAINTENANCE_STARTED 或 ROOM_DISABLED 影响事件，事件字段至少 eventId、roomId、sourceModule、sourceBusinessId、occurredAt、sourceVersion。建议事件按版本持久化，通过授权 HTTP 消费入口和接收回执投递，具体事件端点与顺序协议需双方另行评审并写入 OpenAPI。
 
 M1/M2 各自幂等处理自己记录，取消/终止并通知，不让 M3 写预约表。维修取消免违约；事件重复、乱序和延迟不能取消维修后重新建立的合法预约，接收方须结合资源当前版本与影响时间范围核对，不能按 roomId 无条件取消所有记录。
 
@@ -182,7 +182,7 @@ D 分配、申请门槛与层级、时间参数、已有预约维修补偿、验
 
 ## 2026-11-12 M3 恢复修订候选
 
-见[评审修复记录](../implementation/m3-review-fixes.md)。M3 对明确失败的 RELEASE_SOURCE / VERSION_CONFLICT 复用现有 v1 sources HTTP 查询，独立验收人说明理由后按来源版本创建新释放操作；未知结果仍同操作 ID 核对。M3 OpenAPI 与调用方同步更新，无 M1 线协议变更。此为修复分支候选，组内评审未完成。用户已授权继续实现 INT-04 维修影响事件及 ACTIVE/DISABLED/RETIRED 候选方案，组内政策确认仍待完成。候选 v1 正式描述见 `contracts/resource-maintenance.openapi.json`：M1 在阻塞事务快照精确 M2 来源，通过独立服务身份 HTTP 投递；M2 持久接收去重，未来活动取消、进行中活动终止，自己的来源释放确认后收敛终态。未知结果保留原键；迟到事件不扩大至新活动。生命周期以显式 status 为准且必须与 active 一致；两者矛盾或缺少 status 且 active=false 时按 UNKNOWN 处理，不解释为 DISABLED（2026-11-12 版曾写“显式状态优先、矛盾未定义”，已被此规则取代）。停用可维修，释放不启用资源。新增 011 迁移保存两侧事件；双方自动测试见修复记录，人工联合验收未执行。STARTED、ENDED 与 ROOM_DISABLED 事件均已实现投递，停用部分见下节。
+见[评审修复记录](../implementation/m3-review-fixes.md)。M3 对明确失败的 RELEASE_SOURCE / VERSION_CONFLICT 复用现有 v1 sources HTTP 查询，独立验收人说明理由后按来源版本创建新释放操作；未知结果仍同操作 ID 核对。M3 OpenAPI 与调用方同步更新，无 M1 线协议变更。此为修复分支候选，组内评审未完成。用户已授权继续实现 INT-04 维修影响事件及 ACTIVE/DISABLED/RETIRED 候选方案，组内政策确认仍待完成。候选 v1 正式描述见 `contracts/resource-maintenance.openapi.json`：M1 在阻塞事务快照精确 M2 来源，通过独立服务身份 HTTP 投递；M2 持久接收去重，未来活动取消、进行中活动终止，自己的来源释放确认后收敛终态。未知结果保留原键；迟到事件不扩大至新活动。生命周期以显式 status 为准且必须与 active 一致；两者矛盾或缺少 status 且 active=false 时按 UNKNOWN 处理，不解释为 DISABLED（2026-11-12 版曾写“显式状态优先、矛盾未定义”，已被此规则取代）。停用可维修，释放不启用资源。新增 011 迁移保存两侧事件；双方自动测试见修复记录，人工联合验收未执行。已实现 STARTED 和 ROOM_DISABLED 投递。维修结束通过 RELEASE_SOURCE 回执确认，未发布 ENDED 事件。若后续需要结束广播，须先确认消费者及契约。
 
 ### 教室管理员停用（INT-04 与 D-02.2）
 
@@ -191,3 +191,10 @@ D 分配、申请门槛与层级、时间参数、已有预约维修补偿、验
 停用与 M1 预约、签到、迟到扫描、M2 占用共用房间锁。锁内取服务端生效时间，目录写入 DISABLED 及操作历史，M1 取消未结束的有效预约并将精确的 M2 来源写入待投递队列，同一事务提交。此后新增预约和整室占用被拒绝。M2 按 ROOM_DISABLED 的生效时间处理原活动，已开始则终止、未开始则取消，确认释放自己的来源后记录终态。停用历史的 ID 是事件的来源 ID，来源模块是 D。M3 验收只释放维修来源。详见[停用联调记录](../implementation/room-disable.md)。
 
 重新启用与停用共用房间锁，只把 DISABLED 改回 ACTIVE 并写入启用历史，教室 ID、座位和停用历史保持不变。仍有有效 M3 维修来源时返回 409 `ROOM_UNDER_MAINTENANCE`，须先完成独立验收；重新启用不恢复已取消的预约或活动。`room_admin` 与 `emergency_room_admin` 经 015 迁移获得 `room.enable`。
+
+
+## 核心流程补充（基于 ace036e，待组内评审）
+
+- M1 在服务端按 room.display 和辖区校验当日签到码，booking.stats 只返回辖区汇总。复约重新校验时段、权限和占用。见 [M1 接口](../../contracts/m1.openapi.json)。
+- M2 将当前审批待办与已批准活动分开查询。终止同时验证场地权限、冻结审批人、辖区和活动时间。来源版本冲突须先核对失败回执和对应来源，结果未知时沿用原操作。见 [M2 接口](../../contracts/m2.openapi.json)。
+- M1、M2 原通知表同时保存站内已读时间与可重试的邮件投递状态。邮件任务只使用短租约，不在房间锁内等待外部调用。M3 新增派单、独立验收待办，按当前角色和辖区重新核对。见 [预约与申请消息](../../contracts/business-notifications.openapi.json) 和 [M3 接口](../../contracts/m3.openapi.json)。
