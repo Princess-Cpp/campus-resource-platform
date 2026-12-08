@@ -2063,5 +2063,37 @@
     "M1": "M1 and M2 now consume SQL user sessions; M2-to-M1 service authentication and D-02 catalog/policy remain explicit development fixtures. These fixtures must be replaced before production acceptance.",
     "D-01": "Local SQL registration, login, server sessions and current M1/M2 RBAC integration are implemented and backend-verified. Role administration, authorization audit, complete M3/system roles and browser manual acceptance remain open.",
     "M3": "Domain rules and their unit tests are implemented; persistence, HTTP API, pages, resource integration and notification remain unimplemented. Historical evidence commands referencing ./internal/m3/domain predate the move to backend/internal/maintenance/domain."
-  }
+  },
+  "optional_deliverables": [
+    {
+      "id": "AGENT-01",
+      "title": "自然语言会话驱动的业务代理",
+      "source_pages": [
+        3,
+        4
+      ],
+      "document": "docs/implementation/campus-assistant.md",
+      "delivery_tier": "optional",
+      "implementation_status": "local_development",
+      "verification_status": "local_http_mysql_and_dsh_verified",
+      "acceptance": "覆盖三模块主要学生操作，通过公开 HTTP 调用，信息不全时追问，写入前由用户确认，核对原业务记录。",
+      "implementation_files": [
+        "backend/internal/assistant",
+        "backend/migrations/018_assistant.sql",
+        "contracts/assistant.openapi.json",
+        "frontend/src/modules/assistant",
+        "plugins/campus-assistant",
+        "scripts/dsh-campus.sh"
+      ],
+      "verification_files": [
+        "frontend/e2e/assistant.mjs",
+        "frontend/e2e/dsh-probe.mjs",
+        "backend/internal/assistant/session_test.go",
+        "backend/internal/assistant/tools_test.go",
+        "backend/internal/assistant/assistant_test.go",
+        "plugins/campus-assistant/client.test.js",
+        "docs/progress.md"
+      ]
+    }
+  ]
 }

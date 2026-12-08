@@ -96,8 +96,19 @@ D 不单设第四组，各公共子域指定负责组，其他组负责各自接
 
 组员可按上面的步骤启动同一候选版本，重点复核维修期间已有使用的处理和验收后的座位状态。
 
-## DeepSeek Harness 业务代理（附加交付）
+## 校园助手与 DeepSeek Harness 插件
 
-任务书要求在主功能完成后以 DeepSeek Harness（Everything is a Plugin.，DSH）插件形式实现自然语言业务代理。代理通过 M1/M2/M3 的公开 HTTP 接口完成查询、预约、申请和报修，不能直连数据库或模块内部实现；缺少参数时追问，写操作先确认，结果必须以真实接口响应为准。DSH 不新增第四模块组。
+按「本地运行三个模块」启动后，用学生账号打开 [校园助手](http://127.0.0.1:8080/assistant)。支持查空座、预约、查历史和取消预约，提交、查询和撤回教室申请，以及报修、查询和取消工单。参见[课堂演示与源码定位](docs/implementation/campus-assistant.md)。
 
-[DSH 与豆包适配设计](docs/references/doubao-integration.md)记录插件边界、工具契约、授权、幂等和部署要求；豆包只是可替换的模型适配器，不等于 DSH 运行时。该附加交付安排在项目计划第 6 迭代，不替代主功能验收。
+默认使用本地中文规则。使用 DeepSeek 时，在构建完成后于本机 Bash 终端启动以下子进程。密钥仅供本次服务使用，退出后不保留在当前终端。模型默认使用 `deepseek-flash`，可用 `CAMPUS_DEEPSEEK_MODEL` 切换。当前消息和上轮动作名称交给模型提取字段，确认、查询和业务写入由本机服务完成。
+
+```bash
+(
+  read -rs -p "DeepSeek API Key " CAMPUS_DEEPSEEK_API_KEY
+  echo
+  export CAMPUS_DEEPSEEK_API_KEY
+  exec bash scripts/dev-integrated.sh
+)
+```
+
+[DSH 插件](plugins/campus-assistant/README.md)使用同一套[会话接口](contracts/assistant.openapi.json)。网页可独立运行。安装独立 DSH 插件还需 pnpm，团队本地验证使用 11.25.0。项目的[交付检查](scripts/check-m3-delivery.py)验证三模块回读、打包页面和插件边界。CI 另在临时配置中安装 DSH 并经工具注册表复查同一张工单，无需模型密钥。
