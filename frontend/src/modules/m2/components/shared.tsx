@@ -6,7 +6,8 @@ import type { Application } from "../api"
 export const statuses: Record<string, string> = { SUBMITTED: "待院系审批", DEPARTMENT_APPROVED: "待场地审批", APPROVED: "已批准", REJECTED: "已驳回", CANCELLED: "已撤销", EXPIRED: "已过期", TERMINATED: "已终止" }
 export function Status({ value }: { value: Application }) {
   const pending = value.syncStatus !== "IDLE"
-  const text = pending ? (value.syncStatus === "FAILED" ? "同步待处理" : value.status === "APPROVED" ? "释放确认中" : "场地确认中") : statuses[value.status] ?? value.status
+  const approvedLabel = Date.now() >= Date.parse(value.endAt) ? "已结束" : Date.now() >= Date.parse(value.startAt) ? "进行中" : "已批准"
+  const text = pending ? (value.syncStatus === "FAILED" ? "同步待处理" : value.status === "APPROVED" ? "释放确认中" : "场地确认中") : value.status === "APPROVED" ? approvedLabel : statuses[value.status] ?? value.status
   return <Badge variant={value.status === "REJECTED" || value.syncStatus === "FAILED" ? "destructive" : "secondary"}>{text}</Badge>
 }
 export function ErrorBox({ error }: { error: unknown }) { return <Alert variant="destructive"><AlertTitle>操作未完成</AlertTitle><AlertDescription>{describeError(error)}</AlertDescription></Alert> }

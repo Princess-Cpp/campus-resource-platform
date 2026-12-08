@@ -9,7 +9,7 @@ import (
 type Filters struct {
 	Status, From, To, RoomID string
 	Page, PageSize           int
-	Inbox                    bool
+	Inbox, Activities        bool
 }
 type Page struct {
 	Items    []Application `json:"items"`
@@ -58,7 +58,17 @@ func (s *Service) List(ctx context.Context, a Actor, f Filters) (Page, error) {
 	}
 	where := "user_id=? AND hidden_at IS NULL"
 	args := []any{a.ID}
-	if f.Inbox {
+	if f.Activities {
+		if !a.Can("approval.final") || len(a.Areas) == 0 {
+			return result, fault("FORBIDDEN", 403)
+		}
+		if f.Status != "" && f.Status != "APPROVED" {
+			return result, fault("INVALID_INPUT", 400)
+		}
+		area, av := areaClause(a)
+		where = "status='APPROVED' AND " + area + " AND JSON_CONTAINS(payload,JSON_QUOTE(?),'$.finalApprovers') AND user_id<>?"
+		args = append(av, a.ID, a.ID)
+	} else if f.Inbox {
 		scopes := []string{}
 		args = []any{}
 		if a.Can("approval.department") {

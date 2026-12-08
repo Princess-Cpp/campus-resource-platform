@@ -141,6 +141,13 @@ func (s *Service) Retry(ctx context.Context, a Actor, application string, versio
 	if b.SyncStatus != "FAILED" && b.SyncStatus != "UNKNOWN" {
 		return b, fault("INVALID_STATE", 409)
 	}
+	if b.SyncStatus == "FAILED" && b.LastError == "VERSION_CONFLICT" {
+		// Do not hold the application lock while checking the receipt and source over HTTP.
+		if e = tx.Rollback(); e != nil {
+			return b, e
+		}
+		return s.retryRelease(ctx, a, b)
+	}
 	// Retry the persisted operation; never mint a new key for an unknown outcome.
 	_, e = tx.ExecContext(ctx, "UPDATE m2_operations SET state='PENDING',attempts=0,next_attempt=? WHERE id=?", s.Now().UTC(), b.OperationID)
 	if e != nil {
@@ -156,6 +163,73 @@ func (s *Service) Retry(ctx context.Context, a Actor, application string, versio
 	}
 	return b, tx.Commit()
 }
+
+func canReissueRelease(a Actor, b Application, target string) bool {
+	switch target {
+	case "TERMINATED":
+		return isVenueApprover(a, b) && a.Can("classroom.terminate")
+	case "CANCELLED", "EXPIRED":
+		return a.ID == b.UserID || isVenueApprover(a, b)
+	default:
+		return false
+	}
+}
+
+func (s *Service) retryRelease(ctx context.Context, a Actor, failed Application) (Application, error) {
+	var raw []byte
+	var target string
+	err := s.DB.QueryRowContext(ctx, "SELECT request,target_status FROM m2_operations WHERE id=? AND application_id=? AND state='PAUSED' AND last_error='VERSION_CONFLICT'", failed.OperationID, failed.ID).Scan(&raw, &target)
+	if err == sql.ErrNoRows {
+		return failed, fault("VERSION_CONFLICT", 409)
+	}
+	if err != nil {
+		return failed, err
+	}
+	var q Operation
+	if json.Unmarshal(raw, &q) != nil || q.Action != "RELEASE_SOURCE" || q.SourceModule != "M2" ||
+		q.OperationID != failed.OperationID || q.SourceBusinessID != failed.ID || q.RoomID != failed.RoomID ||
+		q.SourceVersion != failed.SourceVersion || q.Reason != target || !contains([]string{"CANCELLED", "TERMINATED", "EXPIRED"}, target) {
+		return failed, fault("INVALID_STATE", 409)
+	}
+	if !canReissueRelease(a, failed, target) {
+		return failed, fault("FORBIDDEN", 403)
+	}
+	version, err := s.Resources.ReleaseVersion(ctx, q)
+	if err != nil {
+		return failed, err
+	}
+	tx, err := s.begin(ctx)
+	if err != nil {
+		return failed, err
+	}
+	defer tx.Rollback()
+	b, err := scan(tx.QueryRowContext(ctx, "SELECT "+cols+" FROM m2_applications WHERE id=? FOR UPDATE", failed.ID))
+	if err != nil {
+		return b, err
+	}
+	if b.Version != failed.Version || b.OperationID != failed.OperationID || b.SyncStatus != "FAILED" || b.LastError != "VERSION_CONFLICT" {
+		return b, fault("VERSION_CONFLICT", 409)
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE m2_operations SET state='DONE' WHERE id=?", failed.OperationID); err != nil {
+		return b, err
+	}
+	// queue increments the observed version. A concurrent newer M1 write will
+	// conflict again instead of being silently overwritten.
+	b.SourceVersion = version
+	trace := id()
+	if err = s.queue(ctx, tx, &b, a.ID, "RELEASE_SOURCE", target, trace); err != nil {
+		return b, err
+	}
+	b.Version++
+	if err = s.save(ctx, tx, b); err != nil {
+		return b, err
+	}
+	if err = s.event(ctx, tx, b, a.ID, "RETRY", b.Status, "核对释放版本冲突 "+failed.OperationID+" → "+b.OperationID, trace); err != nil {
+		return b, err
+	}
+	return b, tx.Commit()
+}
+
 func (s *Service) Tick(ctx context.Context) error {
 	rows, e := s.DB.QueryContext(ctx, "SELECT id FROM m2_operations WHERE state='PENDING' AND next_attempt<=? ORDER BY next_attempt,id LIMIT 50", s.Now().UTC())
 	if e != nil {

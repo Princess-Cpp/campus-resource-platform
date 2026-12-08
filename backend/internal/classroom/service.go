@@ -174,8 +174,11 @@ func (s *Service) event(ctx context.Context, tx *sql.Tx, b Application, actor, a
 	}
 	return nil
 }
+func isVenueApprover(a Actor, b Application) bool {
+	return a.ID != b.UserID && a.Can("approval.final") && a.Area(b.Area) && contains(b.Snapshot.FinalApprovers, a.ID)
+}
 func canRead(a Actor, b Application) bool {
-	return a.ID == b.UserID || (a.Can("approval.department") && a.Department == b.Department && contains(b.Snapshot.DepartmentApprovers, a.ID)) || (a.Can("approval.final") && a.Area(b.Area) && contains(b.Snapshot.FinalApprovers, a.ID))
+	return a.ID == b.UserID || (a.Can("approval.department") && a.Department == b.Department && contains(b.Snapshot.DepartmentApprovers, a.ID)) || isVenueApprover(a, b)
 }
 func (s *Service) Get(ctx context.Context, a Actor, application string) (Application, error) {
 	b, e := scan(s.DB.QueryRowContext(ctx, "SELECT "+cols+" FROM m2_applications WHERE id=?", application))
@@ -187,6 +190,14 @@ func (s *Service) Get(ctx context.Context, a Actor, application string) (Applica
 	}
 	if !canRead(a, b) {
 		return Application{}, fault("NOT_FOUND", 404)
+	}
+	b.CanRetry = b.SyncStatus == "FAILED" || b.SyncStatus == "UNKNOWN"
+	if b.SyncStatus == "FAILED" && b.LastError == "VERSION_CONFLICT" {
+		var target string
+		if e = s.DB.QueryRowContext(ctx, "SELECT target_status FROM m2_operations WHERE id=? AND application_id=?", b.OperationID, b.ID).Scan(&target); e != nil {
+			return Application{}, e
+		}
+		b.CanRetry = canReissueRelease(a, b, target)
 	}
 	rows, e := s.DB.QueryContext(ctx, "SELECT id,actor_id,action,from_status,to_status,comment,created_at FROM m2_events WHERE application_id=? ORDER BY created_at,id", application)
 	if e != nil {
@@ -251,7 +262,7 @@ func approvalAllowed(a Actor, b Application) bool {
 	if b.Status == "SUBMITTED" {
 		return a.Can("approval.department") && a.Department == b.Department && contains(b.Snapshot.DepartmentApprovers, a.ID)
 	}
-	return b.Status == "DEPARTMENT_APPROVED" && a.Can("approval.final") && a.Area(b.Area) && contains(b.Snapshot.FinalApprovers, a.ID) && a.ID != b.Snapshot.DepartmentActor
+	return b.Status == "DEPARTMENT_APPROVED" && isVenueApprover(a, b) && a.ID != b.Snapshot.DepartmentActor
 }
 func (s *Service) Action(ctx context.Context, a Actor, application string, q ActionRequest, key, trace string) (Application, error) {
 	if key == "" || len(key) > 128 || utf8.RuneCountInString(q.Comment) > 500 {
@@ -329,7 +340,7 @@ func (s *Service) Action(ctx context.Context, a Actor, application string, q Act
 			b.Status = "CANCELLED"
 		}
 	case "TERMINATE":
-		if !a.Can("classroom.terminate") || !a.Area(b.Area) {
+		if !isVenueApprover(a, b) || !a.Can("classroom.terminate") {
 			return b, fault("FORBIDDEN", 403)
 		}
 		if b.Status != "APPROVED" || now.Before(b.StartAt) || !now.Before(b.EndAt) || q.Comment == "" {
