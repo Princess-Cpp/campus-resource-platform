@@ -1,0 +1,70 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "预约和教室申请的站内消息（待组内评审）",
+    "version": "1.0.0",
+    "description": "会话用户仅能查询自己的消息。邮件状态和站内已读分别保存，未配置邮件不影响站内阅读。"
+  },
+  "servers": [{"url": "/api/v1"}],
+  "security": [{"session": []}],
+  "paths": {
+    "/m1/notifications": {
+      "get": {
+        "summary": "最近 100 条本人预约消息，过滤失效的签到提醒。包含 bookingId、seatLabel 和 reason。",
+        "responses": {"200": {"$ref": "#/components/responses/Inbox"}, "401": {"description": "会话失效"}, "403": {"description": "服务身份无权访问"}}
+      }
+    },
+    "/m2/notifications": {
+      "get": {
+        "summary": "最近 100 条本人申请消息和仍可处理的审批待办。包含 applicationId、inbox 和 toStatus，详情另行鉴权。",
+        "responses": {"200": {"$ref": "#/components/responses/Inbox"}, "401": {"description": "会话失效"}}
+      }
+    },
+    "/{module}/notifications/{event}/read": {
+      "post": {
+        "summary": "幂等标记已读，保留第一次阅读时间",
+        "parameters": [
+          {"in": "path", "name": "module", "required": true, "schema": {"type": "string", "enum": ["m1", "m2"]}},
+          {"in": "path", "name": "event", "required": true, "schema": {"type": "string"}},
+          {"in": "header", "name": "X-CSRF-Token", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "data.eventId 为已读消息 ID"},
+          "401": {"description": "会话失效"},
+          "403": {"description": "CSRF 校验失败或无访问权限"},
+          "404": {"description": "消息不存在或不可见"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "campus_session"}},
+    "responses": {
+      "Inbox": {
+        "description": "按创建时间及事件 ID 降序",
+        "content": {"application/json": {"schema": {
+          "type": "object", "required": ["data", "correlationId"],
+          "properties": {
+            "correlationId": {"type": "string"},
+            "data": {"type": "array", "items": {"$ref": "#/components/schemas/Notice"}}
+          }
+        }}}
+      }
+    },
+    "schemas": {
+      "Notice": {
+        "type": "object",
+        "required": ["eventId", "kind", "createdAt", "readAt", "roomName", "startAt", "status"],
+        "properties": {
+          "eventId": {"type": "string"}, "kind": {"type": "string"},
+          "createdAt": {"type": "string", "format": "date-time"},
+          "readAt": {"type": "string", "format": "date-time", "nullable": true},
+          "roomName": {"type": "string"}, "startAt": {"type": "string", "format": "date-time"},
+          "status": {"type": "string", "enum": ["PENDING", "SENDING", "UNCONFIGURED", "DELIVERED", "SUPPRESSED", "FAILED"]},
+          "bookingId": {"type": "string"}, "seatLabel": {"type": "string"}, "reason": {"type": "string"},
+          "applicationId": {"type": "string"}, "inbox": {"type": "boolean"}, "toStatus": {"type": "string"}
+        }
+      }
+    }
+  }
+}

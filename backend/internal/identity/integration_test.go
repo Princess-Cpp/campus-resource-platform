@@ -439,6 +439,8 @@ func TestDevelopmentSeedIsIdempotentAndRolesLandCorrectly(t *testing.T) {
 		{"DEV-VENUE-001", "/m2/approvals"},
 		{"DEV-OP-001", "/m2/stats"},
 		{"DEV-ROOM-001", "/m2/rooms/admin"},
+		{"DEV-REPAIR-002", "/m3/assigned"},
+		{"DEV-SUP-001", "/m3/escalations"},
 	}
 	for _, test := range cases {
 		session, err := h.store.Login(context.Background(), test.schoolNumber, password, "seed-test")
@@ -520,5 +522,21 @@ func TestLoginRegisterRejectCrossSiteAndNonJSON(t *testing.T) {
 	})
 	if status != http.StatusOK || !hasSessionCookie(cookies) {
 		t.Fatalf("vite-proxied same-origin login: %d %s", status, raw)
+	}
+}
+
+func TestDevelopmentSeedRejectsConflictingStudent(t *testing.T) {
+	h := setupIdentity(t)
+	ctx := context.Background()
+	if _, err := h.store.Register(ctx, "repair-2", "测试学生", "student-password", "test"); err != nil {
+		t.Fatal(err)
+	}
+	err := h.store.SeedDevelopment(ctx, "local-seed-pass")
+	if err == nil {
+		t.Fatal("seed accepted a collision with an unrelated account")
+	}
+	p, err := h.store.Principal(ctx, "REPAIR-2")
+	if err != nil || p.Can("workorder.repair") || len(p.Areas) > 0 || !slices.Equal(p.Roles, []string{"student"}) {
+		t.Fatal("unrelated account gained a staff role", err)
 	}
 }
