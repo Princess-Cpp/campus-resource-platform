@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router"
-import { BellIcon, CirclePlusIcon, LayoutDashboardIcon } from "lucide-react"
+import { BellIcon, CirclePlusIcon, LayoutDashboardIcon, MessagesSquareIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -50,6 +50,12 @@ export function NavMain({ modules }: { modules: ModuleDefinition[] }) {
               <SidebarMenuButton tooltip="工作台" isActive={pathname === "/"} render={<NavLink to="/" end />}>
                 <LayoutDashboardIcon />
                 <span>工作台</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="校园助手" isActive={pathname === "/assistant"} render={<NavLink to="/assistant" />}>
+                <MessagesSquareIcon />
+                <span>校园助手</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
