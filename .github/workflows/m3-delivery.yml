@@ -48,6 +48,15 @@ jobs:
             printf '%s_TEST_DSN=root:%s@tcp(127.0.0.1:13306)/%s?parseTime=true&multiStatements=true\n' "$group" "$MYSQL_ROOT_PASSWORD" "$database" >> "$GITHUB_ENV"
           done
           echo "M3_E2E_SEED_PASSWORD=$seed" >> "$GITHUB_ENV"
+      - name: Install the campus assistant in a disposable DSH profile
+        run: |
+          npm install --prefix "$RUNNER_TEMP/campus-cli" --no-fund --no-audit @deepseek-ai/dsh@0.2.2-rc.5 pnpm@11.25.0
+          export PATH="$RUNNER_TEMP/campus-cli/node_modules/.bin:$PATH"
+          export DSH_HOME="$RUNNER_TEMP/dsh-home"
+          bash scripts/dsh-campus.sh install
+          echo "$RUNNER_TEMP/campus-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "DSH_HOME=$DSH_HOME" >> "$GITHUB_ENV"
+          echo "CAMPUS_CHECK_DSH=1" >> "$GITHUB_ENV"
       - name: Run unit, packaging and three-module checks
         run: |
           python3 -m unittest discover -s scripts/tests -v

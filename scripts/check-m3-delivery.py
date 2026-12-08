@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATABASES = {'CATALOG_TEST_DSN': 'campus_catalog_check', 'M1_TEST_DSN': 'campus_m1_check', 'M2_TEST_DSN': 'campus_m2_check',
              'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check',
              'MIGRATION_TEST_DSN': 'campus_migration_check', 'M3_E2E_TEST_DSN': 'campus_m3_e2e_check'}
-PACKAGES = ('booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
-REQUIRED = {'TestConcurrentRoomBookings', 'TestDisplayCodeAndBookingHistory', 'TestBookingInboxAndDelivery',
+PACKAGES = ('assistant', 'booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
+REQUIRED = {'TestAssistantLostReplyRecovery', 'TestAssistantMissingFieldsDoNotIssueOperations', 'TestAssistantModelBoundary', 'TestConcurrentRoomBookings', 'TestDisplayCodeAndBookingHistory', 'TestBookingInboxAndDelivery',
             'TestBookingNotificationLeaseRecovery', 'TestApplicationInboxScopeAndRetry',
             'TestDevelopmentSeedRejectsConflictingStudent', 'TestM2VenueActivitiesAndRedaction',
             'TestM2ReleaseVersionRecovery', 'TestTaskNotificationsScopedAndRechecked',
@@ -70,7 +70,7 @@ def summarize_frontend(output, exit_code):
 
 
 def redactor(env):
-    values = [v for k, v in env.items() if v and re.search(r'(PASSWORD|TOKEN|SECRET|DSN)', k)]
+    values = [v for k, v in env.items() if v and re.search(r'(PASSWORD|TOKEN|SECRET|DSN|API_KEY)', k)]
     for name in DATABASES:
         match = re.match(r'[^:]*:(.*)@(?:tcp|unix)\(', env.get(name, ''))
         if match and match[1]:
@@ -100,7 +100,7 @@ def main():
     # Include source hashes so dirty working trees cannot masquerade as HEAD.
     names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).decode().split('\0')
     report['sourceHashes'] = {p: hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in names
-                              if p and (ROOT/p).is_file() and p.startswith(('backend/', 'frontend/', 'contracts/', 'scripts/'))}
+                              if p and (ROOT/p).is_file() and p.startswith(('backend/', 'frontend/', 'contracts/', 'scripts/', 'plugins/campus-assistant/'))}
     report['sourceHashes']['scripts/check-m3-delivery.py'] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     report['sourceHashes']['scripts/tests/test_m3_delivery_check.py'] = hashlib.sha256((ROOT/'scripts/tests/test_m3_delivery_check.py').read_bytes()).hexdigest()
     def save():
@@ -112,7 +112,7 @@ def main():
             for line in proc.stdout:
                 safe_line = scrub(line)
                 log.write(safe_line)
-                if stage in ('packaged-pages', 'three-module-http'):
+                if stage in ('packaged-pages', 'three-module-http', 'assistant-http'):
                     print(safe_line, end='', flush=True)
                 lines.append(line)
             code = proc.wait()
@@ -150,7 +150,9 @@ def main():
               ('package', ['bash', 'scripts/build.sh', binary], ROOT),
               ('frontend', ['npm', 'test'], ROOT/'frontend'),
               ('packaged-pages', [*runtime, 'pages'], ROOT),
-              ('three-module-http', [*runtime, 'integration'], ROOT)]
+              ('three-module-http', [*runtime, 'integration'], ROOT),
+              ('assistant-http', [*runtime, 'assistant'], ROOT),
+              ('dsh-plugin', ['bash', 'scripts/dsh-campus.sh', 'check'], ROOT)]
     for stage, args, cwd in stages:
         if not command(stage, args, cwd):
             report['status'] = 'failed'; save(); return 1

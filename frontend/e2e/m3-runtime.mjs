@@ -1,4 +1,5 @@
 // Smoke tests for the packaged application. All business changes use public HTTP APIs.
+import { checkAssistant } from './assistant.mjs'
 import { testMailbox } from './local-mail.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -13,13 +14,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, request } from 'playwright-core'
 
 const [binary, mode] = process.argv.slice(2)
-assert(binary && ['pages', 'integration'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration')
+assert(binary && ['pages', 'integration', 'assistant'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration|assistant')
 const dsn = process.env.M3_E2E_TEST_DSN ?? ''
 assert(/^[^?]*@(?:tcp|unix)\([^)]*\)\/campus_m3_e2e_check(?:\?.*)?$/.test(dsn), 'isolated campus_m3_e2e_check required')
 const seedPassword = process.env.M3_E2E_SEED_PASSWORD ?? ''
 assert(Buffer.byteLength(seedPassword) >= 10 && Buffer.byteLength(seedPassword) <= 72, 'isolated seed password required')
 
 const unique = randomBytes(6).toString('hex').toUpperCase()
+const assistantRoom = '自习室' + (10000 + parseInt(unique.slice(0,7),16)%90000)
 const roomID = 'room-' + unique
 const seatID = 'seat-' + unique
 const reporterNumber = 'REPORT' + unique
@@ -39,7 +41,7 @@ async function startAddress() {
 
 async function writeFixtures(dir) {
   const fixture = JSON.parse(await readFile(new URL('../../backend/dev-fixture.json', import.meta.url), 'utf8'))
-  const room = { ...fixture.rooms[0], id: roomID, name: '联调教室 ' + unique, status: 'ACTIVE',
+  const room = { ...fixture.rooms[0], id: roomID, name: mode==='assistant' ? assistantRoom : '联调教室 ' + unique, status: 'ACTIVE',
     seats: [{ ...fixture.rooms[0].seats[0], id: seatID }] }
   const {id, name, area, department, openHour, closeHour, status, seats} = room
   const manifest = join(dir, 'catalog.json')
@@ -341,7 +343,7 @@ try {
   baseURL = 'http://' + address
   const launcher = fileURLToPath(new URL('../../scripts/dev-integrated.sh', import.meta.url))
   child = spawn(launcher, [resolve(binary)], {stdio:['ignore','inherit','inherit'], env:{
-    ...process.env, LISTEN_ADDR:address, GIN_MODE:'release', MYSQL_DSN:dsn, COOKIE_SECURE:'false',
+    ...process.env, CAMPUS_DEEPSEEK_API_KEY:'', LISTEN_ADDR:address, GIN_MODE:'release', MYSQL_DSN:dsn, COOKIE_SECURE:'false',
     AUTH_DEV_PASSWORD:seedPassword, M1_CODE_SECRET:tokens.M1, M2_CATALOG_DEV_SEED:'false',
     M1_DEV_FIXTURE:join(dir,'rooms.json'),
     M2_SERVICE_TOKEN:tokens.M2, M3_SERVICE_TOKEN:tokens.M3, M1_IMPACT_SERVICE_TOKEN:secret(),
@@ -352,6 +354,9 @@ try {
     try { return (await fetch(baseURL+'/health/ready',{signal:AbortSignal.timeout(1000)})).status } catch { return 0 }
   }, status => status===200, 'server readiness', status => status, 20000), exit.then(([code]) => {throw new Error('server exited: '+code)})])
   if (mode === 'pages') await packagedPages()
+  else if (mode === 'assistant') await checkAssistant({
+    baseURL, actor:await account(reporterNumber), other:await account('OTHER'+unique), api, room:assistantRoom, roomID, dir,
+  })
   else await threeModules()
 } finally {
   if (child?.pid && child.exitCode === null && !child.signalCode) {child.kill(); await exit}
