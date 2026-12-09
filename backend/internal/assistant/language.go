@@ -20,6 +20,11 @@ var (
 	countPattern    = regexp.MustCompile(`([0-9]{1,4}|[一二两三四五六七八九十]{1,3})\s*(?:个)?(?:人|位|名)`)
 	purposePattern  = regexp.MustCompile(`(?:用途(?:是|为)?|用于|用来|目的(?:是|为)?|举办|举行|进行)[：:]?(.+)`)
 	ordinalPattern  = regexp.MustCompile(`^(?:就|选|要|选择|帮我选|帮我订|订)?第?([1-9一二三四五六七八九])(?:个|条|间|号|张|项|把)?(?:吧|就行)?[。！]?$`)
+	// Match a separate room-selection question at the end, keeping punctuation inside the purpose.
+	roomQuestionSuffix = regexp.MustCompile(
+		`(?:^|[。.!！；;，,\n])\s*(?:请问[，,]?\s*)?` +
+			`(?:哪一?[间个]|哪些|有没有|还有|有)(?:合适的?|可用的?|空闲的?|空的?)?(?:教室|房间|场地)` +
+			`[^。.!！?？；;，,\n]*[？?]\s*$`)
 )
 
 func chineseInt(s string) int {
@@ -273,6 +278,9 @@ func (a *agent) parse(ctx context.Context, text string, prev Intent) (Intent, er
 	}
 	if in.Purpose != "" && !strings.Contains(text, in.Purpose) {
 		in.Purpose = ""
+	}
+	if in.Action == "apply_room" {
+		in.Purpose = strings.TrimSpace(roomQuestionSuffix.ReplaceAllString(in.Purpose, ""))
 	}
 	if has(text, "不需要插座", "不要插座", "不用插座") {
 		prev.Outlet = false
