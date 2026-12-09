@@ -119,6 +119,11 @@ export function BookingsPage() {
                               <CancelBookingButton booking={b} onDone={reload} />
                             </>
                           )}
+                          {(b.status === "FINISHED" || b.status === "CANCELLED") && (
+                            <Button size="sm" variant="outline" render={<Link to="/m1/search" state={{
+                              rebook: { roomId: b.roomId, seatId: b.seatId, roomName: b.roomName, seatLabel: b.seatLabel },
+                            }} />}>再次预约</Button>
+                          )}
                           {canDelete(b) && <DeleteBookingButton booking={b} onDone={reload} />}
                         </div>
                       </TableCell>

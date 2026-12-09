@@ -1,6 +1,7 @@
 package main
 
 import (
+	"campus-resource-platform/backend/internal/assistant"
 	"campus-resource-platform/backend/internal/booking"
 	"campus-resource-platform/backend/internal/classroom"
 	"campus-resource-platform/backend/internal/common/catalog"
@@ -95,6 +96,7 @@ func main() {
 	if e = registerMaintenance(r, db, identityStore); e != nil {
 		log.Fatal(e)
 	}
+	var classroomService *classroom.Service
 	if m2Enabled {
 		fixtureDirectory, err := dev.LoadClassroom(os.Getenv("M1_DEV_FIXTURE"))
 		if err != nil {
@@ -105,7 +107,7 @@ func main() {
 			log.Fatal("M2_RESOURCE_URL and M2_SERVICE_TOKEN are required")
 		}
 		directory := &classroomDirectory{identity: identityStore, catalog: catalogStore}
-		classroomService := classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
+		classroomService = classroom.New(db, directory, &classroom.HTTPResources{BaseURL: base, Token: token})
 		classroomService.Policy = fixtureDirectory.Policy
 		classroomService.Register(r)
 		if impactToken := os.Getenv("M1_IMPACT_SERVICE_TOKEN"); impactToken != "" || os.Getenv("M3_ENABLED") == "true" {
@@ -138,6 +140,9 @@ func main() {
 				}
 			}
 		}()
+	}
+	if e = startBusinessNotifications(ctx, identityStore, s, classroomService); e != nil {
+		log.Fatal(e)
 	}
 	webRoot, e := fs.Sub(web, "webdist")
 	if e != nil {
@@ -176,6 +181,13 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
+	assistant.Register(r, db, os.Getenv("CAMPUS_DEEPSEEK_API_KEY"), os.Getenv("CAMPUS_DEEPSEEK_MODEL"), func(req *http.Request) (*http.Cookie, error) {
+		if _, err := identityStore.AuthenticateRequest(req.Context(), req); err != nil {
+			return nil, err
+		}
+		return req.Cookie(identity.CookieName)
+	})
+	go assistant.Cleanup(ctx, db)
 	log.Printf("M1 development server on %s", addr)
 	log.Fatal((&http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 }

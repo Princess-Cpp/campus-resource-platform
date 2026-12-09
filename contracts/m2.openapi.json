@@ -651,6 +651,166 @@
         }
       }
     },
+    "/m2/activities": {
+      "get": {
+        "summary": "查看当前管辖范围及冻结场地审批名单内的已批准活动",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPROVED"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页返回已批准活动，按创建时间和编号倒序排列",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "correlationId"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Application"
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "pageSize": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "correlationId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "身份无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "动作无权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不可访问或不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态/版本/幂等/资源冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖不可用；核对原请求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "须有 approval.final。仅返回非本人申请，含等待释放确认的活动与已结束的历史记录。列表不返回联系方式引用。"
+      }
+    },
     "/m2/applications/{id}": {
       "get": {
         "summary": "授权详情与审批事件",
@@ -808,6 +968,7 @@
     "/m2/applications/{id}/actions": {
       "post": {
         "summary": "版本检查后的审批/撤销/终止；资源动作后台确认",
+        "description": "紧急终止要求当前管辖范围内的冻结场地审批人另具 classroom.terminate 权限，且为非本人已批准活动。仅在 [startAt, endAt) 受理，必须提供非空理由。非本人的响应和幂等重放均省略 contactRef。",
         "parameters": [
           {
             "name": "id",
@@ -924,7 +1085,8 @@
     },
     "/m2/applications/{id}/retry": {
       "post": {
-        "summary": "重新调度已持久化的同一资源操作",
+        "summary": "核对并重试尚未完成的资源操作",
+        "description": "未知结果和依赖故障沿用原操作编号。仅 RELEASE_SOURCE 收到明确的 VERSION_CONFLICT 失败回执后，重新校验回执、模块、申请、教室及来源版本，以高于当前来源的版本重新排队。撤销或过期补偿限申请人或有管辖权的冻结场地审批人，终止补偿限另具终止权限的场地审批人。核对失败不变更原操作。",
         "parameters": [
           {
             "name": "id",
@@ -1472,8 +1634,18 @@
           "lastError": {
             "type": "string"
           },
+          "canRetry": {
+            "type": "boolean",
+            "description": "详情接口按当前用户权限及操作状态返回，缺省为不可重试。"
+          },
           "details": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "contactRef": {
+                "type": "string",
+                "description": "联系方式引用，仅本人查看单条申请或操作本人申请时可见。"
+              }
+            }
           },
           "events": {
             "type": "array",

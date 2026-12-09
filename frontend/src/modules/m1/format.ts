@@ -26,20 +26,6 @@ export function bookingReason(booking: Booking) {
   return booking.reason ? (REASONS[booking.reason] ?? booking.reason) : ""
 }
 
-export const NOTIFICATION_KINDS: Record<string, string> = {
-  CREATED: "预约成功",
-  CANCELLED: "预约取消",
-  PRE_REMINDER: "开始前提醒",
-  LATE_REMINDER: "迟到提醒",
-}
-
-// SUPPRESSED：提醒发出前预约已签到或取消，后端不再投递。
-export const DELIVERY_STATUS: Record<string, { label: string; tone: "default" | "secondary" | "outline" }> = {
-  PENDING: { label: "待投递", tone: "secondary" },
-  DELIVERED: { label: "已投递", tone: "default" },
-  SUPPRESSED: { label: "已忽略", tone: "outline" },
-}
-
 export function isUsed(booking: Booking) {
   return booking.status === "CHECKED_IN" || booking.status === "FINISHED"
 }

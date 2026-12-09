@@ -56,6 +56,31 @@ test("malformed success and forbidden replay retain an earlier unknown command",
  await assert.rejects(controller.send(input),/核对/);await assert.rejects(controller.send(input));assert.equal(controller.locked,true)
 })
 
+test("offline review followed by another tab's change unlocks only on a confirmed version conflict",async()=>{
+ const s=storage()
+ const calls:string[]=[]
+ const review:ActionInput={action:"CONFIRM_URGENCY",expectedVersion:1}
+ const api={act:async(_id:string,q:ActionInput,key:string):Promise<Order>=>{
+  calls.push(key)
+  if(calls.length===1)throw new Error("offline")
+  if(calls.length===2)throw Object.assign(new Error("wrong key"),{status:409,code:"IDEMPOTENCY_CONFLICT"})
+  if(calls.length===3)throw Object.assign(new Error("stale"),{status:409,code:"VERSION_CONFLICT"})
+  assert.deepEqual(q,input)
+  return {id:"order",version:3} as Order
+ }}
+ const store=actionStore("operator","order",s)
+ await assert.rejects(new ActionSubmission(api,"order",store,()=>"review").send(review),/offline/)
+ const restored=new ActionSubmission(api,"order",store,()=>"assignment")
+ await assert.rejects(restored.send(review),/wrong key/)
+ assert.equal(restored.locked,true)
+ await assert.rejects(restored.send(input),/原操作/)
+ await assert.rejects(restored.send(review),/stale/)
+ assert.equal(restored.locked,false)
+ assert.equal(new ActionSubmission(api,"order",store).locked,false)
+ await restored.send(input)
+ assert.deepEqual(calls,["review","review","review","assignment"])
+})
+
 test("repair finish and rejection require real comments before HTTP",async()=>{
  let calls=0
  const api={act:async():Promise<Order>=>{calls++;return {id:"order",version:5} as Order}}

@@ -77,5 +77,6 @@ func (s *Service)Change(ctx context.Context,a Actor,id,action,code,trace string)
  }else{
   if b.Status=="CANCELLED"{return b,nil};if b.Status!="RESERVED"||!now.Before(b.StartAt){return b,bad("INVALID_STATE",409)};b.Status="CANCELLED";b.Reason="USER_CANCELLED"
   _,err=tx.ExecContext(ctx,"UPDATE m1_bookings SET status=?,reason=? WHERE id=?",b.Status,b.Reason,id);if err==nil{_,err=tx.ExecContext(ctx,"UPDATE m1_sources SET active=0,version=version+1,released_at=? WHERE module='M1' AND business_id=?",now,id)}
+  if err==nil{err=s.notify(ctx,tx,b,"CANCELLED")}
  };if err!=nil{return b,err};if err=s.audit(ctx,tx,a.ID,action,id,"M1",trace);err!=nil{return b,err};return b,tx.Commit()
 }

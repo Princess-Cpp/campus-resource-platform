@@ -2307,6 +2307,7 @@
             "type": "string"
           },
           "kind": {
+            "description": "WORKORDER_DISPATCH_DUE 提醒辖区调度员，WORKORDER_ACCEPTANCE_DUE 提醒符合独立验收条件的人员。打开详情及发送邮件前重新核验权限与阶段。",
             "type": "string"
           },
           "summary": {

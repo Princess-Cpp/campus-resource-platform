@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -130,4 +131,45 @@ func (r *HTTPResources) Execute(ctx context.Context, q Operation, trace string) 
 		return Receipt{}, fault("DEPENDENCY_UNAVAILABLE", 503)
 	}
 	return decodeReceipt(raw)
+}
+
+// ReleaseVersion verifies that the prior release definitely failed and the
+// source still belongs to this application and room before advancing its version.
+func (r *HTTPResources) ReleaseVersion(ctx context.Context, q Operation) (int64, error) {
+	receipt, found, err := r.Lookup(ctx, q.OperationID)
+	if err != nil || !found || receipt.OperationID != q.OperationID || receipt.SourceModule != "M2" ||
+		receipt.SourceBusinessID != q.SourceBusinessID || receipt.SourceVersion != q.SourceVersion ||
+		receipt.EffectiveAt.IsZero() || receipt.OperationStatus != "FAILED" || receipt.ErrorCode != "VERSION_CONFLICT" {
+		return 0, fault("DEPENDENCY_UNAVAILABLE", 503)
+	}
+	status, raw, err := r.call(ctx, "GET", "/internal/resources/sources", r.Token, "", "", nil)
+	var body struct {
+		Data []struct {
+			SourceModule     string `json:"sourceModule"`
+			SourceBusinessID string `json:"sourceBusinessId"`
+			SourceVersion    int64  `json:"sourceVersion"`
+			RoomID           string `json:"roomId"`
+			Kind             string `json:"kind"`
+			Active           *bool  `json:"active"`
+		} `json:"data"`
+	}
+	if err != nil || status != 200 || json.Unmarshal(raw, &body) != nil || body.Data == nil {
+		return 0, fault("DEPENDENCY_UNAVAILABLE", 503)
+	}
+	var version int64
+	for _, src := range body.Data {
+		if src.SourceBusinessID != q.SourceBusinessID {
+			continue
+		}
+		if version != 0 || src.SourceModule != "M2" || src.RoomID != q.RoomID ||
+			src.SourceVersion < q.SourceVersion || src.SourceVersion == math.MaxInt64 ||
+			src.Active == nil || (src.Kind != "ROOM" && (src.Kind != "RELEASED" || *src.Active)) {
+			return 0, fault("VERSION_CONFLICT", 409)
+		}
+		version = src.SourceVersion
+	}
+	if version == 0 {
+		return 0, fault("VERSION_CONFLICT", 409)
+	}
+	return version, nil
 }

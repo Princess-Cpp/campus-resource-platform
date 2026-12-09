@@ -86,8 +86,15 @@ func (s *LocalSMTP) Send(ctx context.Context, m Message) error {
 		return e
 	}
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte(m.ID+"\x00"+m.To)))
-	subject := base64.StdEncoding.EncodeToString([]byte("校园平台：报修消息更新"))
-	body := "物业报修有新的消息。请登录校园资源服务平台，在当前授权范围内查看。\r\n此邮件来自本地开发测试渠道。\r\n"
+	label := "物业报修"
+	if strings.HasPrefix(m.ID, "M1:") {
+		label = "座位预约"
+	}
+	if strings.HasPrefix(m.ID, "M2:") {
+		label = "教室申请"
+	}
+	subject := base64.StdEncoding.EncodeToString([]byte("校园平台：" + label + "消息更新"))
+	body := label + "有新的消息。请登录校园资源服务平台，在当前授权范围内查看。\r\n此邮件来自本地开发测试渠道。\r\n"
 	_, e = fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nMessage-ID: <%s@campus.example.test>\r\nSubject: =?UTF-8?B?%s?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s", s.from, m.To, id, subject, body)
 	if e != nil {
 		return e

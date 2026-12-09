@@ -19,6 +19,11 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          {
+            path: "assistant",
+            handle: { title: "校园助手" },
+            lazy: async () => ({ Component: (await import("@/modules/assistant/page")).AssistantPage }),
+          },
           ...modules.flatMap((m) => m.routes),
           { path: "*", element: <NotFoundPage />, handle: { title: "页面不存在" } },
         ],

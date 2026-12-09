@@ -1,4 +1,6 @@
 // Smoke tests for the packaged application. All business changes use public HTTP APIs.
+import { checkAssistant } from './assistant.mjs'
+import { testMailbox } from './local-mail.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -12,13 +14,14 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, request } from 'playwright-core'
 
 const [binary, mode] = process.argv.slice(2)
-assert(binary && ['pages', 'integration'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration')
+assert(binary && ['pages', 'integration', 'assistant'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration|assistant')
 const dsn = process.env.M3_E2E_TEST_DSN ?? ''
 assert(/^[^?]*@(?:tcp|unix)\([^)]*\)\/campus_m3_e2e_check(?:\?.*)?$/.test(dsn), 'isolated campus_m3_e2e_check required')
 const seedPassword = process.env.M3_E2E_SEED_PASSWORD ?? ''
 assert(Buffer.byteLength(seedPassword) >= 10 && Buffer.byteLength(seedPassword) <= 72, 'isolated seed password required')
 
 const unique = randomBytes(6).toString('hex').toUpperCase()
+const assistantRoom = '自习室' + (10000 + parseInt(unique.slice(0,7),16)%90000)
 const roomID = 'room-' + unique
 const seatID = 'seat-' + unique
 const reporterNumber = 'REPORT' + unique
@@ -38,7 +41,7 @@ async function startAddress() {
 
 async function writeFixtures(dir) {
   const fixture = JSON.parse(await readFile(new URL('../../backend/dev-fixture.json', import.meta.url), 'utf8'))
-  const room = { ...fixture.rooms[0], id: roomID, name: '联调教室 ' + unique, status: 'ACTIVE',
+  const room = { ...fixture.rooms[0], id: roomID, name: mode==='assistant' ? assistantRoom : '联调教室 ' + unique, status: 'ACTIVE',
     seats: [{ ...fixture.rooms[0].seats[0], id: seatID }] }
   const {id, name, area, department, openHour, closeHour, status, seats} = room
   const manifest = join(dir, 'catalog.json')
@@ -119,7 +122,23 @@ async function packagedPages() {
     const staffPage = await staff.newPage()
     staffPage.on('pageerror', e => errors.push(e.message))
     await staffPage.goto(detailPath)
-    await staffPage.getByRole('button', {name:'改判为一般'}).click()
+    // This request never reached the server. A second tab then resolves the review.
+    const otherTab = await staff.newPage()
+    await otherTab.goto(detailPath)
+    await staffPage.route('**/actions', route => route.abort('internetdisconnected'), {times:1})
+    await staffPage.getByRole('button', {name:'确认为紧急'}).click()
+    const retry = staffPage.getByRole('button', {name:'重试原操作'})
+    await retry.waitFor()
+    await otherTab.getByRole('button', {name:'改判为一般'}).click()
+    await otherTab.getByText('已复核为一般', {exact:true}).waitFor()
+    const result = staffPage.waitForResponse(r => r.url().endsWith('/actions'))
+    await retry.click()
+    assert.equal((await result).status(),409)
+    await staffPage.locator('#m3-assignee').waitFor()
+    await staffPage.reload()
+    await staffPage.locator('#m3-assignee option[value="repair-2"]').waitFor({state:'attached'})
+    assert.equal(await retry.count(),0)
+    console.log('M3 recovered from interrupted review and stale retry across tabs and reload.')
     await staffPage.getByText('已复核为一般', {exact:true}).waitFor()
     await page.reload()
     await page.getByText('已复核为一般', {exact:true}).waitFor()
@@ -145,6 +164,10 @@ async function waitFor(read, predicate, description, summarize, timeout = 45000)
 async function threeModules() {
   const reporter = await account(reporterNumber)
   const dispatcher = await account('DEV-OP-001', true)
+  const supervisor = await account('DEV-SUP-001', true)
+  await api(supervisor, '/api/v1/m3/escalations')
+  await api(dispatcher, '/api/v1/m3/stats')
+  await assert.rejects(api(reporter, '/api/v1/m3/stats'), /HTTP 403/)
   const worker = await account('DEV-DEP-001', true)
   const acceptor = await account('DEV-VENUE-001', true)
   const department = await account('DEV-DEP-001', true)
@@ -175,6 +198,8 @@ async function threeModules() {
   const booking = await api(reporter, '/api/v1/m1/bookings', bookingInput)
   assert.equal(booking.status, 'RESERVED')
   const application = await approveActivity()
+  assert((await api(venue,'/api/v1/m2/activities?roomId='+roomID)).items.some(a=>a.id===application.id))
+  await assert.rejects(api(reporter,'/api/v1/m2/activities'), /HTTP 403/)
   assert.equal(await seatAvailable(), false, 'approved classroom must exclude individual bookings')
   let order = await report(reporter, 'URGENT')
   const orderPath = () => '/api/v1/m3/workorders/' + order.id
@@ -186,6 +211,8 @@ async function threeModules() {
     assert(source, module + ' source missing: ' + id)
     return source.active
   }
+  const taskVisible = async (actor,kind) => (await api(actor,'/api/v1/m3/notifications')).items.some(n=>n.workorderId===order.id && n.kind===kind && n.canOpen)
+  assert(await taskVisible(dispatcher,'WORKORDER_DISPATCH_DUE'))
   order = await act(dispatcher, 'CONFIRM_URGENCY')
   order = await act(dispatcher, 'ASSIGN', {assigneeId:'department-1', comment:'请检查照明线路'})
   order = await act(worker, 'ACCEPT_ASSIGNMENT')
@@ -207,6 +234,7 @@ async function threeModules() {
   assert.equal(await activeSource('M3',order.id), true)
   order = await act(worker, 'FINISH', {comment:'已经修复照明并完成现场检查'})
   assert.equal(order.state,'AWAITING_ACCEPTANCE')
+  assert(await taskVisible(acceptor,'WORKORDER_ACCEPTANCE_DUE'))
   assert.equal(await activeSource('M3',order.id),true)
   assert.equal(await seatAvailable(), false, 'unfinished acceptance must keep the seat blocked')
   order = await act(acceptor, 'APPROVE_ACCEPTANCE', {comment:'独立验收通过'})
@@ -224,6 +252,17 @@ async function threeModules() {
   const browser = await chromium.launch({executablePath:process.env.M3_CHROME_BIN || undefined})
   try {
     const page = await browser.newPage({baseURL, storageState:await admin.http.storageState()})
+    const venuePage = await browser.newPage({baseURL,storageState:await venue.http.storageState()})
+    await venuePage.goto('/m2/activities')
+    await venuePage.getByRole('row').filter({hasText:unique}).getByRole('button').first().click()
+    await venuePage.getByRole('dialog').getByText('申请编号 '+secondActivity.id).waitFor()
+    const studentPage = await browser.newPage({baseURL,storageState:await reporter.http.storageState()})
+    await studentPage.goto('/m2/notifications')
+    await studentPage.getByRole('button',{name:'标为已读'}).first().click()
+    await studentPage.getByRole('link',{name:'查看申请'}).first().click()
+    await studentPage.getByRole('dialog').getByText('申请编号 '+secondActivity.id).waitFor()
+    await studentPage.goto('/m1/notifications')
+    await studentPage.getByText('维修下架',{exact:true}).waitFor()
     await page.goto('/m2/rooms/admin')
     await page.getByLabel('辖区教室').selectOption(roomID)
     await page.getByLabel('停用原因').fill(reason)
@@ -275,33 +314,53 @@ async function threeModules() {
   assert.equal((await api(admin, enablePath, {reason:'重复请求'})).status, 'ACTIVE')
   assert.equal(await seatAvailable(), true, 'enabling must restore the same seat')
   await api(reporter, '/api/v1/m1/bookings', bookingInput)
+  for (const [module,text] of [['m1','座位预约'],['m2','教室申请']]) {
+    const items = await waitFor(() => api(reporter,'/api/v1/'+module+'/notifications'),
+      rows=>rows.some(n=>n.status==='DELIVERED'),module+' delivery',rows=>rows.map(n=>n.status),15000)
+    const event = items.find(n=>n.status==='DELIVERED').eventId
+    const path = '/api/v1/'+module+'/notifications/'+encodeURIComponent(event)+'/read'
+    await assert.rejects(api(admin,path,{}),/HTTP 404/)
+    await api(reporter,path,{})
+    assert((await api(reporter,'/api/v1/'+module+'/notifications')).find(n=>n.eventId===event).readAt)
+    assert(mailbox.messages.some(m=>m.includes(text+'有新的消息') && m.includes('To: student@example.test')))
+  }
+  console.log('M1/M2 inbox ownership, local SMTP delivery, M2 activity and notification links, M3 task recipients passed.')
   console.log('Administrator enabled', roomID, 'via packaged UI after repair acceptance; the same seat is bookable again.')
 
 
 }
 
 const dir = await mkdtemp(join(tmpdir(), 'campus-m3-runtime-'))
-let child, exit
+let child, exit, mailbox
 try {
   await writeFixtures(dir)
+  const recipients = join(dir,'test-mail.json')
+  if (mode==='integration') {
+    mailbox = await testMailbox()
+    await writeFile(recipients,JSON.stringify({[reporterNumber]:'student@example.test'}),{mode:0o600})
+  }
   const address = await startAddress()
   baseURL = 'http://' + address
   const launcher = fileURLToPath(new URL('../../scripts/dev-integrated.sh', import.meta.url))
   child = spawn(launcher, [resolve(binary)], {stdio:['ignore','inherit','inherit'], env:{
-    ...process.env, LISTEN_ADDR:address, GIN_MODE:'release', MYSQL_DSN:dsn, COOKIE_SECURE:'false',
+    ...process.env, CAMPUS_DEEPSEEK_API_KEY:'', LISTEN_ADDR:address, GIN_MODE:'release', MYSQL_DSN:dsn, COOKIE_SECURE:'false',
     AUTH_DEV_PASSWORD:seedPassword, M1_CODE_SECRET:tokens.M1, M2_CATALOG_DEV_SEED:'false',
     M1_DEV_FIXTURE:join(dir,'rooms.json'),
     M2_SERVICE_TOKEN:tokens.M2, M3_SERVICE_TOKEN:tokens.M3, M1_IMPACT_SERVICE_TOKEN:secret(),
-    M3_DEV_SMTP_ADDR:'', M3_DEV_NOTIFICATION_RECIPIENTS:'',
+    M3_DEV_SMTP_ADDR:mailbox?.address ?? '', M3_DEV_NOTIFICATION_RECIPIENTS:mailbox ? recipients : '',
   }})
   exit = once(child,'exit')
   await Promise.race([waitFor(async () => {
     try { return (await fetch(baseURL+'/health/ready',{signal:AbortSignal.timeout(1000)})).status } catch { return 0 }
   }, status => status===200, 'server readiness', status => status, 20000), exit.then(([code]) => {throw new Error('server exited: '+code)})])
   if (mode === 'pages') await packagedPages()
+  else if (mode === 'assistant') await checkAssistant({
+    baseURL, actor:await account(reporterNumber), other:await account('OTHER'+unique), api, room:assistantRoom, roomID, dir,
+  })
   else await threeModules()
 } finally {
   if (child?.pid && child.exitCode === null && !child.signalCode) {child.kill(); await exit}
+  mailbox?.close()
   await Promise.all(accounts.map(http => http.dispose()))
   await rm(dir,{recursive:true,force:true})
 }

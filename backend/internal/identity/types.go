@@ -60,5 +60,11 @@ func LandingPath(p Principal) string {
 	if p.Can("booking.create") || p.Can("classroom.apply") {
 		return "/m1/search"
 	}
+	if p.Can("workorder.supervise") || p.Can("workorder.escalation.read") {
+		return "/m3/escalations"
+	}
+	if p.Can("workorder.repair") {
+		return "/m3/assigned"
+	}
 	return "/"
 }

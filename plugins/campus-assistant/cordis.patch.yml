@@ -1,0 +1,6 @@
+- insert:
+    - id: campus-assistant
+      name: dsh-campus-assistant
+- id: session-log-deepseek
+  config:
+    enabled: false

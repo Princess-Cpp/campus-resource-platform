@@ -1,5 +1,5 @@
 import { Link } from "react-router"
-import { ArrowRightIcon, CalendarCheckIcon } from "lucide-react"
+import { ArrowRightIcon, CalendarCheckIcon, MessagesSquareIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -27,7 +27,11 @@ export function HomePage() {
   const otherModules = useMaintenanceNavigation(modules).filter((m) => m.id !== "m1")
 
   return (
-    <Page title="工作台" description="自习座位预约概览；统计基于你最近 100 条预约记录。">
+    <Page
+      title="工作台"
+      description="自习座位预约概览；统计基于你最近 100 条预约记录。"
+      actions={<Button variant="outline" render={<Link to="/assistant" />}><MessagesSquareIcon />打开校园助手</Button>}
+    >
       {error !== undefined && (
         <div className="px-4 lg:px-6">
           <Alert variant="destructive">

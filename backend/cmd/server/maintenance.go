@@ -39,7 +39,7 @@ func registerMaintenance(router *gin.Engine, db *sql.DB, store *identity.Store) 
 		return e
 	}
 	directory := &maintenancedev.Directory{Store: store, StudentReporting: os.Getenv("M3_DEV_STUDENT_REPORTING") == "true", Staff: staff}
-	service := maintenance.New(db, rooms, maintenancedev.Events{})
+	service := maintenance.New(db, rooms, maintenancedev.Events{Directory: directory})
 	service.Development = true
 	service.People = directory
 	service.Supervisors = directory

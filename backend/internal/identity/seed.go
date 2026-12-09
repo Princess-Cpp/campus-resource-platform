@@ -28,6 +28,8 @@ func (s *Store) SeedDevelopment(ctx context.Context, password string) error {
 		return err
 	}
 	users := []seedUser{
+		{ID: "repair-2", SchoolNumber: "DEV-REPAIR-002", Name: "值班维修员", Department: "CS", Role: "maintenance_worker", Area: "A楼"},
+		{ID: "supervisor-1", SchoolNumber: "DEV-SUP-001", Name: "物业主管", Department: "CS", Role: "maintenance_supervisor", Area: "A楼"},
 		{ID: "room-admin-1", SchoolNumber: "DEV-ROOM-001", Name: "教室管理员", Department: "CS", Role: "emergency_room_admin", Area: "A楼"},
 		{ID: "department-1", SchoolNumber: "DEV-DEP-001", Name: "院系审批员", Department: "CS", Role: "department_approver"},
 		{ID: "venue-1", SchoolNumber: "DEV-VENUE-001", Name: "场地审批员", Department: "CS", Role: "venue_approver", Area: "A楼"},
@@ -40,6 +42,16 @@ func (s *Store) SeedDevelopment(ctx context.Context, password string) error {
 		if execErr != nil {
 			return execErr
 		}
+		// A pre-existing self-registered account may collide with an ID or
+		// school number under MySQL's case-insensitive collation. Only the
+		// exact, originally provisioned pair may receive a staff grant.
+		var exact int
+		if execErr = s.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM d_users WHERE BINARY id=? AND BINARY school_number=?", user.ID, user.SchoolNumber).Scan(&exact); execErr != nil {
+			return execErr
+		}
+		if exact != 1 {
+			return fmt.Errorf("development staff identity conflict for %s", user.SchoolNumber)
+		}
 		if _, execErr = s.DB.ExecContext(ctx, "INSERT IGNORE INTO d_user_roles(user_id,role_id) VALUES (?,?)", user.ID, user.Role); execErr != nil {
 			return execErr
 		}
@@ -48,6 +60,9 @@ func (s *Store) SeedDevelopment(ctx context.Context, password string) error {
 				return execErr
 			}
 		}
+	}
+	if _, err = s.DB.ExecContext(ctx, "INSERT IGNORE INTO d_user_roles(user_id,role_id) SELECT id,'maintenance_observer' FROM d_users WHERE id='operator-1' AND school_number='DEV-OP-001'"); err != nil {
+		return err
 	}
 	_, err = s.DB.ExecContext(ctx, "DELETE FROM d_sessions WHERE expires_at<? OR revoked_at IS NOT NULL", s.Now().UTC())
 	return err

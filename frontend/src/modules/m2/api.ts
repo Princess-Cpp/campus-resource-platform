@@ -4,7 +4,7 @@ export type Session = { actor: Actor; policy: { version: string; maxHours: numbe
 export type Room = { id: string; name: string; area: string; department: string; capacity: number; openHour: number; closeHour: number }
 export type Application = {
   id: string; userId: string; department: string; roomId: string; roomName: string; area: string
-  startAt: string; endAt: string; createdAt: string; deadlineAt: string; status: string; version: number; syncStatus: string; lastError?: string; operationId?: string
+  startAt: string; endAt: string; createdAt: string; deadlineAt: string; status: string; version: number; syncStatus: string; lastError?: string; canRetry?: boolean; operationId?: string
   details: { purpose: string; attendees: number; capacity: number; contactRef?: string; departmentApprovers: string[]; finalApprovers: string[]; departmentActor: string }
   events?: { id: string; actorId: string; action: string; fromStatus: string; toStatus: string; comment: string; createdAt: string }[]
 }
@@ -14,7 +14,7 @@ export type Stats = { total: number; approved: number; rejected: number; pending
 export const getSession = () => request<Session>("/m2/session")
 export const searchRooms = (q: Record<string, string>) => request<Room[]>("/m2/rooms?" + new URLSearchParams(q))
 export const createApplication = (q: CreateInput, key: string) => request<Application>("/m2/applications", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(q) })
-export const listApplications = (inbox: boolean, q: Record<string, string>) => request<PageResult>(`/m2/${inbox ? "approvals" : "applications"}?` + new URLSearchParams(q))
+export const listApplications = (view: "applications" | "approvals" | "activities", q: Record<string, string>) => request<PageResult>(`/m2/${view}?` + new URLSearchParams(q))
 export const getApplication = (id: string) => request<Application>(`/m2/applications/${encodeURIComponent(id)}`)
 export const deleteApplication = (id: string) => request<{ id: string }>(`/m2/applications/${encodeURIComponent(id)}`, { method: "DELETE" })
 export const act = (id: string, q: { action: string; expectedVersion: number; comment: string }, key: string) => request<Application>(`/m2/applications/${encodeURIComponent(id)}/actions`, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(q) })

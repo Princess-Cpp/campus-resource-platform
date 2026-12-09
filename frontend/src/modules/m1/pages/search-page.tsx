@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react"
-import { useNavigate } from "react-router"
+import { useLocation, useNavigate } from "react-router"
 import { ArmchairIcon, PlugZapIcon, SearchIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -45,6 +45,8 @@ function outsideTestRoomHours(q: Query) {
 
 export function SearchPage() {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const original = state?.rebook as { roomId: string; seatId: string; roomName: string; seatLabel: string } | undefined
   const [date, setDate] = useState(campusToday())
   const [hour, setHour] = useState(String(Math.min(campusHour() + 1, 23)))
   const [duration, setDuration] = useState("2")
@@ -58,10 +60,14 @@ export function SearchPage() {
 
   const run = async (q: Query) => {
     setLoading(true)
+    setResults(undefined)
     setError("")
     setCrossDay(false)
     try {
-      setResults(await searchSeats(q))
+      const available = await searchSeats(q)
+      setResults(original ? available.filter((item) =>
+        item.room.id === original.roomId && item.seat.id === original.seatId
+      ) : available)
       setQuery(q)
     } catch (reason) {
       setError(describeError(reason))
@@ -88,7 +94,7 @@ export function SearchPage() {
       setResults(undefined)
       return
     }
-    run({ startAt, endAt, area: area.trim(), outlet })
+    run({ startAt, endAt, area: original ? "" : area.trim(), outlet: !original && outlet })
   }
 
   const rooms = useMemo(() => new Set(results?.map((r) => r.room.id)).size, [results])
@@ -98,6 +104,15 @@ export function SearchPage() {
       <div className="px-4 lg:px-6">
         <Card>
           <CardContent>
+            {original && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <p>再次预约 · {original.roomName} · {original.seatLabel}　请选择新的时段。</p>
+                <Button size="sm" variant="outline" disabled={loading} onClick={() => {
+                  setResults(undefined)
+                  navigate("/m1/search", { replace: true, state: null })
+                }}>查找所有座位</Button>
+              </div>
+            )}
             <form onSubmit={submit}>
               <FieldGroup className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto_auto] @3xl/main:items-end">
                 <Field>
@@ -134,16 +149,20 @@ export function SearchPage() {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="search-area">区域</FieldLabel>
-                  <Input id="search-area" value={area} onChange={(e) => setArea(e.target.value)} placeholder="例如 A楼，可留空" />
-                </Field>
-                <Field orientation="horizontal" className="h-9 w-auto">
-                  <Switch id="search-outlet" checked={outlet} onCheckedChange={setOutlet} />
-                  <FieldLabel htmlFor="search-outlet" className="whitespace-nowrap">
-                    需要插座
-                  </FieldLabel>
-                </Field>
+                {!original && (
+                  <>
+                    <Field>
+                      <FieldLabel htmlFor="search-area">区域</FieldLabel>
+                      <Input id="search-area" value={area} onChange={(e) => setArea(e.target.value)} placeholder="例如 A楼，可留空" />
+                    </Field>
+                    <Field orientation="horizontal" className="h-9 w-auto">
+                      <Switch id="search-outlet" checked={outlet} onCheckedChange={setOutlet} />
+                      <FieldLabel htmlFor="search-outlet" className="whitespace-nowrap">
+                        需要插座
+                      </FieldLabel>
+                    </Field>
+                  </>
+                )}
                 <Button type="submit" disabled={loading}>
                   {loading ? <Spinner /> : <SearchIcon />}
                   搜索
@@ -188,7 +207,12 @@ export function SearchPage() {
               <EmptyMedia variant="icon">
                 <SearchIcon />
               </EmptyMedia>
-              {outsideTestRoomHours(query) ? (
+              {original ? (
+                <>
+                  <EmptyTitle>原座位在该时段不可预约</EmptyTitle>
+                  <EmptyDescription>座位可能已被占用、停用或不在开放范围内，请更换时段或查找所有座位。</EmptyDescription>
+                </>
+              ) : outsideTestRoomHours(query) ? (
                 <>
                   <EmptyTitle>所选时段不在开放时间内</EmptyTitle>
                   <EmptyDescription>教室开放时间为 {TEST_ROOM_HOURS_LABEL}，请选择该范围内的时段。</EmptyDescription>

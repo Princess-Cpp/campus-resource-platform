@@ -92,6 +92,7 @@ type Application struct {
 	OperationID   string    `json:"operationId,omitempty"`
 	SourceVersion int64     `json:"sourceVersion"`
 	LastError     string    `json:"lastError,omitempty"`
+	CanRetry      bool      `json:"canRetry,omitempty"`
 	Snapshot      Snapshot  `json:"details"`
 	Events        []Event   `json:"events,omitempty"`
 }
@@ -133,6 +134,7 @@ type Receipt struct {
 type Resources interface {
 	Available(context.Context, string, time.Time, time.Time) (map[string]bool, error)
 	Lookup(context.Context, string) (Receipt, bool, error)
+	ReleaseVersion(context.Context, Operation) (int64, error)
 	Execute(context.Context, Operation, string) (Receipt, error)
 }
 type Fault struct {

@@ -41,6 +41,14 @@ func (s *Service) Register(r *gin.Engine) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
 	})
 	actor := func(c *gin.Context) Actor { return c.MustGet("classroomActor").(Actor) }
+	replyApplication := func(c *gin.Context, b Application, err error) {
+		// Redact a copy, including idempotent success responses. The stored snapshot is immutable.
+		if actor(c).ID != b.UserID {
+			b.Snapshot.ContactRef = ""
+		}
+		reply(c, b, err)
+	}
+	s.registerNotifications(api, actor)
 	api.GET("/session", func(c *gin.Context) { reply(c, gin.H{"actor": actor(c), "policy": s.Policy, "development": true}, nil) })
 	api.GET("/rooms", func(c *gin.Context) {
 		start, e := time.Parse(time.RFC3339, c.Query("startAt"))
@@ -82,6 +90,12 @@ func (s *Service) Register(r *gin.Engine) {
 		v, e := s.List(c.Request.Context(), actor(c), f)
 		reply(c, v, e)
 	})
+	api.GET("/activities", func(c *gin.Context) {
+		f := filters(c)
+		f.Activities = true
+		v, e := s.List(c.Request.Context(), actor(c), f)
+		reply(c, v, e)
+	})
 	api.GET("/applications/:id", func(c *gin.Context) { v, e := s.Get(c.Request.Context(), actor(c), c.Param("id")); reply(c, v, e) })
 	api.DELETE("/applications/:id", func(c *gin.Context) {
 		id := c.Param("id")
@@ -95,7 +109,7 @@ func (s *Service) Register(r *gin.Engine) {
 			return
 		}
 		v, e := s.Action(c.Request.Context(), actor(c), c.Param("id"), q, c.GetHeader("Idempotency-Key"), c.GetString("trace"))
-		reply(c, v, e)
+		replyApplication(c, v, e)
 	})
 	api.POST("/applications/:id/retry", func(c *gin.Context) {
 		var q struct {
@@ -106,7 +120,7 @@ func (s *Service) Register(r *gin.Engine) {
 			return
 		}
 		v, e := s.Retry(c.Request.Context(), actor(c), c.Param("id"), q.ExpectedVersion)
-		reply(c, v, e)
+		replyApplication(c, v, e)
 	})
 	api.GET("/stats", func(c *gin.Context) { v, e := s.Stats(c.Request.Context(), actor(c), filters(c)); reply(c, v, e) })
 }
