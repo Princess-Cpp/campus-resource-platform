@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -41,7 +42,14 @@ func TestAssistantModelBoundary(t *testing.T) {
 	if _, err := a.parse(t.Context(), text, Intent{}); err == nil {
 		t.Fatal("rate limit ignored")
 	}
+	status = 401
+	payload = `{"error":{"code":"invalid_api_key","message":"Authentication Fails"}}`
+	var upstream *upstreamError
+	if _, err := a.parse(t.Context(), text, Intent{}); !errors.As(err, &upstream) || upstream.status != 401 || upstream.code != "invalid_api_key" {
+		t.Fatal("upstream failure was not classified")
+	}
 	status = 200
+	payload = wrap(`{"action":"report_fault","description":"灯闪烁","category":"LIGHTING"}`)
 	in, err := a.parse(t.Context(), text, Intent{Action: "report_fault", Description: "PRIVATE_DESCRIPTION"})
 	if err != nil || in.Description != text || in.Category != "LIGHTING" {
 		t.Fatal("reporter wording not preserved")
@@ -76,6 +84,28 @@ func TestAssistantLocalDialogue(t *testing.T) {
 	for _, msg := range []string{"我的预约", "取消座位预约", "我的教室申请", "撤回申请", "我的工单", "取消报修工单", "A楼自习室101的照明灯持续闪烁需要普通报修"} {
 		if !validIntent(localIntent(msg, Intent{}, now)) {
 			t.Fatal(msg)
+		}
+	}
+}
+
+func TestAssistantAttendeesSlotFilling(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, campusZone)
+	in := localIntent("我想预约一个教室，供12月10号8:00到9:00工程伦理答辩演示", Intent{}, now)
+	if in.Action != "apply_room" || in.Date != "2026-12-10" || in.Start != "08:00" || in.End != "09:00" || !strings.Contains(in.Purpose, "答辩") {
+		t.Fatalf("first turn: %+v", in)
+	}
+	in = merge(in, localIntent("区域：A楼，参加人数：6", in, now))
+	if in.Attendees != 6 || in.Area != "A楼" {
+		t.Fatalf("attendees not recognized: %+v", in)
+	}
+	in = merge(in, localIntent("我已经说了人数是6", in, now))
+	if in.Attendees != 6 || !strings.Contains(in.Purpose, "答辩") {
+		t.Fatalf("collected slots were lost: %+v", in)
+	}
+	for _, text := range []string{"人数是6", "参加人数：6", "6 人", "六个人"} {
+		got := localIntent(text, Intent{Action: "apply_room", Date: "2026-12-10", Start: "08:00", End: "09:00", Area: "A楼", Purpose: "工程伦理答辩演示活动"}, now)
+		if got.Attendees == 0 {
+			t.Errorf("%q: attendees not recognized: %+v", text, got)
 		}
 	}
 }

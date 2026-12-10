@@ -17,7 +17,7 @@ var (
 	targetPattern   = regexp.MustCompile(`(?i)(?:WO-)?[a-f0-9]{32}`)
 	calendarPattern = regexp.MustCompile(`(?:(20\d{2})[-年/.])?(\d{1,2})[月/.\-](\d{1,2})[日号]?`)
 	hourPattern     = regexp.MustCompile(`(凌晨|早上|上午|中午|下午|午后|晚上|晚)?\s*([0-9]{1,2}|[零一二两三四五六七八九十]{1,3})(?:[:：]([0-9]{2})|[点时](半|[0-9]{1,2}分?)?)`)
-	countPattern    = regexp.MustCompile(`([0-9]{1,4}|[一二两三四五六七八九十]{1,3})\s*(?:个)?(?:人|位|名)`)
+	countPattern    = regexp.MustCompile(`人数(?:是|为|有|：|:)?\s*([0-9]{1,4}|[一二两三四五六七八九十]{1,3})|([0-9]{1,4}|[一二两三四五六七八九十]{1,3})\s*(?:个)?\s*(?:人|位|名)`)
 	purposePattern  = regexp.MustCompile(`(?:用途(?:是|为)?|用于|用来|目的(?:是|为)?|举办|举行|进行)[：:]?(.+)`)
 	ordinalPattern  = regexp.MustCompile(`^(?:就|选|要|选择|帮我选|帮我订|订)?第?([1-9一二三四五六七八九])(?:个|条|间|号|张|项|把)?(?:吧|就行)?[。！]?$`)
 	// Match a separate room-selection question at the end, keeping punctuation inside the purpose.
@@ -177,11 +177,15 @@ func localIntent(text string, prev Intent, now time.Time) Intent {
 	}
 	if in.Action == "apply_room" {
 		if m := countPattern.FindStringSubmatch(s); m != nil {
-			in.Attendees = chineseInt(m[1])
+			n := m[1]
+			if n == "" {
+				n = m[2]
+			}
+			in.Attendees = chineseInt(n)
 		}
 		if m := purposePattern.FindStringSubmatch(text); m != nil {
 			in.Purpose = strings.TrimSpace(m[1])
-		} else if has(s, "讨论", "排练", "研讨", "班会", "会议", "答辩", "讲座", "培训", "团建") || (prev.Action == "apply_room" && in.Attendees == 0 && in.Date == "" && in.Start == "" && in.Room == "" && in.Area == "") {
+		} else if has(s, "讨论", "排练", "研讨", "班会", "会议", "答辩", "讲座", "培训", "团建") {
 			parts := strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune("，,。；;", r) })
 			for _, p := range parts {
 				if has(p, "讨论", "排练", "研讨", "班会", "会议", "答辩", "讲座", "培训", "团建") {
@@ -192,6 +196,10 @@ func localIntent(text string, prev Intent, now time.Time) Intent {
 			if in.Purpose == "" {
 				in.Purpose = text
 			}
+		} else if prev.Purpose == "" && prev.Action == "apply_room" && in.Attendees == 0 && in.Date == "" && in.Start == "" && in.Room == "" && in.Area == "" {
+			// Only a purpose-less reply can itself be the purpose. Later replies
+			// are usually slot answers and must not overwrite what was collected.
+			in.Purpose = text
 		}
 	}
 	if in.Action == "report_fault" {
