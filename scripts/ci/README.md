@@ -2,8 +2,36 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `codearts-check.sh` | 码道「编译构建」步骤里唯一需要填的命令：`bash scripts/ci/codearts-check.sh` |
+| `codearts-check.sh` | 码道「编译构建」步骤调用的入口：`bash scripts/ci/codearts-check.sh` |
 | `mysql-user-space.sh` | 在构建机上以普通用户启动一次性 MySQL 8.0，不需要 root 和 Docker |
+
+## 码道构建步骤怎么填
+
+编译构建任务 `campus-full-test` 的「Go语言构建」步骤，命令框里是下面这段。
+构建步骤开始时的工作目录不在仓库里，所以先进入检出的代码目录 `$WORKSPACE`：
+
+```bash
+set +e
+set +x
+cd "$WORKSPACE" || { echo "cd WORKSPACE failed"; exit 1; }
+if [ -n "$BRANCH" ]; then
+  echo "PR mode: fetching $BRANCH from GitHub"
+  git fetch --depth=1 -- https://github.com/Princess-Cpp/campus-resource-platform.git "$BRANCH" || { echo "git fetch failed"; exit 1; }
+  git checkout --detach -f FETCH_HEAD || { echo "git checkout failed"; exit 1; }
+fi
+echo "tested commit: $(git rev-parse HEAD)"
+bash scripts/ci/codearts-check.sh
+```
+
+`BRANCH` 是任务里的自定义参数（字符串，默认留空，运行时可改）：
+
+| 参数值 | 检查哪份代码 | 用在什么时候 |
+| --- | --- | --- |
+| 留空 | 码道仓库当前检出的代码（流水线用这种） | 流水线第一阶段：检查的就是随后要构建、部署的那份代码 |
+| GitHub 分支名、提交号或 `refs/pull/N/head` | 先从 GitHub 拉取这个版本，再检查 | PR 合并前：在码道上检查还没合并的分支，把构建记录写进 PR |
+
+命令框里不要写单引号、反斜杠和 `${…}`：码道会把这段命令包进 Groovy，出现这些字符时构建在启动时就会失败。
+最后一条命令是 `bash scripts/ci/codearts-check.sh`，它的退出码就是构建步骤的结果：检查失败时码道构建失败。
 
 ## 执行顺序
 

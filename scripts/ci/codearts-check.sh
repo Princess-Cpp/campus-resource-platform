@@ -3,7 +3,9 @@
 # the same entry point as a developer's machine, with a disposable MySQL and
 # Node.js provided in user space because the executor has no root or Docker.
 #
-# The build step only needs:   bash scripts/ci/codearts-check.sh
+# A CodeArts build step starts outside the checkout, so the step first runs
+# cd "$WORKSPACE" and then:   bash scripts/ci/codearts-check.sh
+# See scripts/ci/README.md for the whole step command.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 step() { echo "[codearts-check $(date +%H:%M:%S)] $*"; }
