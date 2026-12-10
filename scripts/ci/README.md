@@ -16,7 +16,13 @@ set +x
 cd "$WORKSPACE" || { echo "cd WORKSPACE failed"; exit 1; }
 if [ -n "$BRANCH" ]; then
   echo "PR mode: fetching $BRANCH from GitHub"
-  git fetch --depth=1 -- https://github.com/Princess-Cpp/campus-resource-platform.git "$BRANCH" || { echo "git fetch failed"; exit 1; }
+  ok=0
+  for i in 1 2 3; do
+    if git fetch --depth=1 -- https://github.com/Princess-Cpp/campus-resource-platform.git "$BRANCH"; then ok=1; break; fi
+    echo "git fetch attempt $i failed; retrying in 15s"
+    sleep 15
+  done
+  if [ "$ok" != 1 ]; then echo "git fetch failed: GitHub is not reachable from this executor; run the task again later"; exit 1; fi
   git checkout --detach -f FETCH_HEAD || { echo "git checkout failed"; exit 1; }
 fi
 echo "tested commit: $(git rev-parse HEAD)"
@@ -32,6 +38,12 @@ bash scripts/ci/codearts-check.sh
 
 命令框里不要写单引号、反斜杠和 `${…}`：码道会把这段命令包进 Groovy，出现这些字符时构建在启动时就会失败。
 最后一条命令是 `bash scripts/ci/codearts-check.sh`，它的退出码就是构建步骤的结果：检查失败时码道构建失败。
+
+## 两种用法的差别
+
+- `BRANCH` 留空不访问 GitHub，流水线用这一种。
+- `BRANCH` 填 GitHub 引用时，构建机要能连上 GitHub。这条连接时通时不通（2026-12-11 凌晨四次里通三次，一次连接超时），所以命令里带了三次重试；仍然连不上时任务失败并在日志里写 `git fetch failed`，不会把没检查的代码记成通过，过一会儿再点一次“执行”即可。
+- 两种用法都在日志里打印 `tested commit`，写进 PR 时以这一行为准。
 
 ## 执行顺序
 
