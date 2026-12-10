@@ -1282,7 +1282,14 @@
       ],
       "verification_files": [
         "backend/internal/identity/integration_test.go",
-        "docs/implementation/identity-code.md"
+        "docs/implementation/identity-code.md",
+        "frontend/e2e/scripts/auth-flows.mjs",
+        "frontend/e2e/scripts/E2E-AUTH-001-register.md",
+        "frontend/e2e/scripts/E2E-AUTH-002-register-validation.md",
+        "frontend/e2e/scripts/E2E-AUTH-003-login.md",
+        "frontend/e2e/scripts/E2E-AUTH-004-login-wrong-password.md",
+        "frontend/e2e/scripts/E2E-AUTH-005-protected-redirect.md",
+        "frontend/e2e/scripts/E2E-AUTH-006-logout.md"
       ],
       "evidence": [
         "2026-10-15: real MySQL/HTTP identity integration tests passed on campus_identity_check, including open student registration, password/login, HttpOnly SameSite=Lax cookie, CSRF, expiry/logout/disable/auth_version invalidation and rate limiting",
@@ -1290,7 +1297,9 @@
         "Changing self-registration from student to operator made TestSQLIdentityHTTPAndModuleIsolation fail as expected; restored implementation passed",
         "Full backend go test -race -count=1 ./... and go vet ./... passed; frontend npm run build passed; browser manual acceptance remains pending",
         "2026-10-16: login rate limit ignores X-Forwarded-For after SetTrustedProxies(nil); sixth failed login with rotating XFF returned 429",
-        "2026-10-16: login/register reject text/plain and cross-site Origin/Sec-Fetch-Site without setting a session cookie; browser login-CSRF attack flow not executed"
+        "2026-10-16: login/register reject text/plain and cross-site Origin/Sec-Fetch-Site without setting a session cookie; browser login-CSRF attack flow not executed",
+        "2026-12-10 browser end-to-end scripts E2E-AUTH-001 to 006 (registration, registration validation, login, wrong password, protected-page redirect, logout) passed against the packaged application on campus_m3_e2e_check through the new auth-flows stage of scripts/check-m3-delivery.py, with system Chromium through playwright-core. With the login check changed to ignore the password, E2E-AUTH-004 failed; the restored build passed. Manual acceptance and the cross-site request-forgery browser flow remain open.",
+        "2026-12-11 The auth-flows stage passed on GitHub Actions for pull request 20 (run 48592927173, 9 of 9 stages passed). On the default CodeArts executor it is reported not_run together with the other browser stages (no Chromium system libraries), so the six scripts currently repeat automatically on a developer machine and on GitHub Actions only."
       ],
       "owner_module_group": "M2",
       "ownership_status": "revised_proposal_pending_team_estimates",
@@ -1756,7 +1765,9 @@
         "backend/internal/identity/seed.go",
         "scripts/dev.sh",
         "scripts/dev-m2.sh",
-        ".env.example"
+        ".env.example",
+        "deploy/run-user.sh",
+        "backend/migrations/versions.go"
       ],
       "verification_files": [
         "docs/implementation/local-package-validation.md",
@@ -1767,7 +1778,13 @@
         "frontend/e2e/m3-runtime.mjs",
         "docs/implementation/m3-urgency-and-delivery.md",
         "docs/implementation/backend-package-layout.md",
-        "docs/implementation/identity-code.md"
+        "docs/implementation/identity-code.md",
+        "backend/migrations/versions_test.go",
+        "backend/migrations/schema_test.go",
+        "backend/migrations/upgrade_test.go",
+        "docs/process/database-migrations.md",
+        "scripts/ci/codearts-check.sh",
+        "scripts/ci/mysql-user-space.sh"
       ],
       "evidence": [
         "2026-10-23 subsequent local packaging verification, base 5137d28: current Vite output embedded into a private backend source copy; macOS/arm64 binary served 5 SPA routes and 7 static assets with matching hashes; unknown API/asset returned 404; anonymous M1/M2/M3 APIs returned 401. Fresh isolated MySQL applied all 10 migration checksums; second startup preserved versions, 4 seed/fictional users and public-registration session. Test-only backup restored to a second new database with all 31 table row counts and EXTENDED checksums matching. Original tracked product files/embed unchanged. No production/public interface change, commit/push, deployment, tag or rollback approval. See docs/implementation/local-package-validation.md. Restored-database application boot, platform release scripts, remote CI and team/manual acceptance remain not_run.",
@@ -1775,7 +1792,9 @@
         "2026-11-12: review-fix candidate on codex/m3-review-fixes; isolated MySQL/HTTP regression and mutation probes recorded in docs/implementation/m3-review-fixes.md. Team review, browser acceptance and production deployment remain pending.",
         "2026-12-01: Local delivery build with locked dependencies passed. Chromium loaded the embedded M3 pages. HTTP entry asset bytes match the Vite output. A stale binary failed the same check. See docs/implementation/m3-urgency-and-delivery.md.",
         "Versioned migrations 001-005 with lock and checksum are applied at startup; identity seed is idempotent; local dev scripts exist.",
-        "Empty-environment replay, production config separation and backup/rollback drills remain not run."
+        "Empty-environment replay, production config separation and backup/rollback drills remain not run.",
+        "2026-12-10 migration gate and deployment rehearsal, base fca1def7: migrations package gained TestMigrationFilesAreNumberedOnce, TestMigrationStatementsSplitCleanly, TestAppliedVersionsReportsTheLedger, TestResumedMigrationLeavesTheSameSchema and TestUpgradeKeepsExistingData; all passed on a local MySQL 8.4, and deliberate breakage (duplicate number, semicolon in a comment, a migration violating existing rows, a migration deleting rows) made the matching test fail before the restored code passed again. scripts/check-m3-delivery.py now requires the migrations package and these tests to execute. On test server 119.3.164.172 in an isolated directory and database, deploy/run-user.sh was rehearsed: upgrade with existing rows 18 -> 19 (row count unchanged), a failing migration left the previous release serving, a release that could not start was rolled back to the previous release, and the pre-migration dump restored into a scratch database with 38 tables and ledger 001-019. The 8080 test instance was not touched. Team review is pending.",
+        "2026-12-11 CodeArts full check: Huawei Cloud CodeArts Build task campus-full-test runs scripts/ci/codearts-check.sh on the default executor with a disposable MySQL 8.0 started in user space (no root, no Docker); its BRANCH parameter names a GitHub ref to fetch first. #20261211.4 fetched pull request branch codex/migration-ci-gate (tested commit c7ae12c) and passed in 10m30s: backend including all 7 migration tests, vet, package, frontend and dsh-plugin; the 4 browser stages were reported not_run because that executor has no Chromium system libraries. A throwaway branch holding a second migration numbered 018 (commit 044d709, deleted after the run) made #20261211.5 fail: TestMigrationFilesAreNumberedOnce reported the duplicate number, the database-backed tests failed with it and the CodeArts build status is failure. Three earlier runs with the code files of commit 3b99ef1 overlaid on the CodeArts checkout passed the same way (#20261210.11, #20261211.1, #20261211.2). With BRANCH empty the task checks the CodeArts checkout itself, which is how the pipeline should call it; the pipeline does not call it yet because the hzk IAM account gets a resource-not-found page on the pipeline editor, so this step needs an administrator account."
       ],
       "owner_module_group": "M3",
       "ownership_status": "revised_proposal_pending_team_estimates",
