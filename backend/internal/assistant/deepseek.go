@@ -18,6 +18,15 @@ type deepSeek struct {
 	slots      chan struct{}
 }
 
+// upstreamError classifies a rejected model request by HTTP status and the
+// provider's error code, so an invalid key can be told from a rate limit.
+type upstreamError struct {
+	status int
+	code   string
+}
+
+func (e *upstreamError) Error() string { return "model service returned " + e.code }
+
 func newDeepSeek(key, model string) *deepSeek {
 	if model == "" {
 		model = "deepseek-flash"
@@ -59,13 +68,23 @@ func (d *deepSeek) extract(ctx context.Context, text, previous string, now time.
 		return Intent{}, errUnavailable
 	}
 	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		// Keep only the provider's status and error code, never its reply body.
+		var failure struct {
+			Error struct{ Code string } `json:"error"`
+		}
+		if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&failure) == nil && failure.Error.Code != "" {
+			return Intent{}, &upstreamError{status: res.StatusCode, code: failure.Error.Code}
+		}
+		return Intent{}, errUnavailable
+	}
 	var reply struct {
 		Choices []struct {
 			Message struct{ Content string }
 			Finish  string `json:"finish_reason"`
 		}
 	}
-	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&reply) != nil || len(reply.Choices) == 0 || reply.Choices[0].Finish != "stop" {
+	if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&reply) != nil || len(reply.Choices) == 0 || reply.Choices[0].Finish != "stop" {
 		return Intent{}, errUnavailable
 	}
 	var in Intent

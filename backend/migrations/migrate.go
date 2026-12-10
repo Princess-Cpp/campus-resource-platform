@@ -12,6 +12,13 @@ import (
 //go:embed *.sql
 var files embed.FS
 
+// isMigration selects the numbered SQL files. Copies made on other systems can
+// leave hidden files such as macOS "._001_m1.sql" beside the real ones; the
+// embed pattern matches them too, and they must never be executed.
+func isMigration(name string) bool {
+	return strings.HasSuffix(name, ".sql") && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_")
+}
+
 func Apply(ctx context.Context, db *sql.DB) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
@@ -35,7 +42,7 @@ func Apply(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".sql") {
+		if !isMigration(entry.Name()) {
 			continue
 		}
 		version := strings.SplitN(entry.Name(), "_", 2)[0]
