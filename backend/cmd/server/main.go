@@ -11,6 +11,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"fmt"
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
 	"io/fs"
@@ -26,6 +27,9 @@ import (
 var web embed.FS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		os.Exit(migrateCommand(os.Args[2:]))
+	}
 	if os.Getenv("M1_DEV_MODE") != "true" {
 		log.Fatal("M1_DEV_MODE=true is required until D-02 catalog is integrated")
 	}
@@ -190,4 +194,53 @@ func main() {
 	go assistant.Cleanup(ctx, db)
 	log.Printf("M1 development server on %s", addr)
 	log.Fatal((&http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
+}
+
+// migrateCommand applies pending migrations and exits. Deployment calls it
+// with the new binary before the old process stops, so a failing migration
+// leaves the previous release running.
+func migrateCommand(args []string) int {
+	for _, arg := range args {
+		switch arg {
+		case "--check":
+			// Lets a deployment script tell a release that has this command
+			// from an older one that would ignore its arguments and start.
+			fmt.Println("campus-server migrate: supported")
+			return 0
+		case "-h", "--help":
+			fmt.Println("usage: campus-server migrate [--check]")
+			return 0
+		default:
+			log.Printf("migrate: unknown argument %q", arg)
+			return 2
+		}
+	}
+	db, err := sql.Open("mysql", os.Getenv("MYSQL_DSN"))
+	if err != nil {
+		log.Fatalf("migrate: %v", err)
+	}
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	before, err := migrations.AppliedVersions(ctx, db)
+	if err != nil {
+		log.Fatalf("migrate: %v", err)
+	}
+	if err = migrations.Apply(ctx, db); err != nil {
+		log.Fatalf("migration failed: %v", err)
+	}
+	after, err := migrations.AppliedVersions(ctx, db)
+	if err != nil {
+		log.Fatalf("migrate: %v", err)
+	}
+	fmt.Printf("schema before: %d applied, latest %s\n", len(before), latestVersion(before))
+	fmt.Printf("schema after: %d applied, latest %s, %d new\n", len(after), latestVersion(after), len(after)-len(before))
+	return 0
+}
+
+func latestVersion(versions []string) string {
+	if len(versions) == 0 {
+		return "none"
+	}
+	return versions[len(versions)-1]
 }

@@ -74,7 +74,7 @@ func TestInterruptedMigrationResumesAndRejectsMismatch(t *testing.T) {
 		clean(t)
 		entries, _ := files.ReadDir(".")
 		for _, entry := range entries {
-			if !strings.HasSuffix(entry.Name(), ".sql") {
+			if !isMigration(entry.Name()) {
 				continue
 			}
 			raw, _ := files.ReadFile(entry.Name())

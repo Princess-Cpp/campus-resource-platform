@@ -1,6 +1,7 @@
 // Smoke tests for the packaged application. All business changes use public HTTP APIs.
 import { checkAssistant } from './assistant.mjs'
 import { testMailbox } from './local-mail.mjs'
+import { authFlows } from './scripts/auth-flows.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -13,8 +14,8 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, request } from 'playwright-core'
 
-const [binary, mode] = process.argv.slice(2)
-assert(binary && ['pages', 'integration', 'assistant'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration|assistant')
+const [binary, mode, script] = process.argv.slice(2)
+assert(binary && ['pages', 'integration', 'assistant', 'auth'].includes(mode), 'usage: m3-runtime.mjs <binary> pages|integration|assistant|auth [script-id]')
 const dsn = process.env.M3_E2E_TEST_DSN ?? ''
 assert(/^[^?]*@(?:tcp|unix)\([^)]*\)\/campus_m3_e2e_check(?:\?.*)?$/.test(dsn), 'isolated campus_m3_e2e_check required')
 const seedPassword = process.env.M3_E2E_SEED_PASSWORD ?? ''
@@ -357,6 +358,7 @@ try {
   else if (mode === 'assistant') await checkAssistant({
     baseURL, actor:await account(reporterNumber), other:await account('OTHER'+unique), api, room:assistantRoom, roomID, dir,
   })
+  else if (mode === 'auth') await authFlows({ baseURL, only: script })
   else await threeModules()
 } finally {
   if (child?.pid && child.exitCode === null && !child.signalCode) {child.kill(); await exit}

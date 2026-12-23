@@ -13,7 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 DATABASES = {'CATALOG_TEST_DSN': 'campus_catalog_check', 'M1_TEST_DSN': 'campus_m1_check', 'M2_TEST_DSN': 'campus_m2_check',
              'IDENTITY_TEST_DSN': 'campus_identity_check', 'M3_TEST_DSN': 'campus_m3_check',
              'MIGRATION_TEST_DSN': 'campus_migration_check', 'M3_E2E_TEST_DSN': 'campus_m3_e2e_check'}
-PACKAGES = ('assistant', 'booking', 'classroom', 'identity', 'maintenance', 'maintenance/domain', 'notification')
+# Package path suffixes that must each report at least one passing top-level test.
+PACKAGES = ('internal/assistant', 'internal/booking', 'internal/classroom', 'internal/identity', 'internal/maintenance',
+            'internal/maintenance/domain', 'internal/notification', 'migrations')
+# Runtime stages: every one launches Chromium through playwright-core, so an executor
+# without browser system libraries reports them as not run (CAMPUS_E2E_NO_BROWSER=1), never as passed.
+RUNTIME_MODES = {'packaged-pages': 'pages', 'auth-flows': 'auth', 'three-module-http': 'integration', 'assistant-http': 'assistant'}
+BROWSER_STAGES = tuple(RUNTIME_MODES)
 REQUIRED = {'TestAssistantLostReplyRecovery', 'TestAssistantMissingFieldsDoNotIssueOperations', 'TestAssistantModelBoundary', 'TestConcurrentRoomBookings', 'TestDisplayCodeAndBookingHistory', 'TestBookingInboxAndDelivery',
             'TestBookingNotificationLeaseRecovery', 'TestApplicationInboxScopeAndRetry',
             'TestDevelopmentSeedRejectsConflictingStudent', 'TestM2VenueActivitiesAndRedaction',
@@ -28,7 +34,21 @@ REQUIRED = {'TestAssistantLostReplyRecovery', 'TestAssistantMissingFieldsDoNotIs
             'TestEscalationBoundaryConcurrentAndRestart',
             'TestNotificationRealSMTPPipeline', 'TestNotificationInboxOwnerReadIsolation',
             'TestNotificationResourceIntentDoesNotClaimSuccess',
-            'TestMaintenanceRoleMatrixRejectsUnrelatedActionsWithoutWrites'}
+            'TestMaintenanceRoleMatrixRejectsUnrelatedActionsWithoutWrites',
+            # Database migrations are part of the gate: numbered once, applied from an empty database,
+            # resumable after an interrupted DDL statement, and safe for existing rows on upgrade.
+            'TestMigrationFilesAreNumberedOnce', 'TestMigrationStatementsSplitCleanly', 'TestAppliedVersionsReportsTheLedger',
+            'TestResumedMigrationLeavesTheSameSchema', 'TestUpgradeKeepsExistingData'}
+
+
+def failure_details(events, limit=60):
+    """Names and output of the tests and packages that failed, for the build log."""
+    failed = {(e.get('Package', ''), e.get('Test', '')) for e in events if e.get('Action') in ('fail', 'build-fail')}
+    names = sorted(pkg + (' ' + test if test else ' (build or package setup)') for pkg, test in failed)
+    output = [e.get('Output', '') for e in events
+              if e.get('Output') is not None and e.get('Action', '') in ('output', 'build-output')
+              and (e.get('Package', ''), e.get('Test', '')) in failed]
+    return ['failed: ' + name for name in names] + (output[-limit:] if output else [])
 
 
 def preflight(env):
@@ -52,12 +72,13 @@ def summarize(events, exit_code):
     passed = [e for e in events if e.get('Action') == 'pass' and 'Test' in e]
     top = [e for e in passed if '/' not in e['Test']]
     missing = sorted(REQUIRED - {e['Test'] for e in top})
-    packages = {p: sum(e.get('Package', '').endswith('/internal/' + p) for e in top) for p in PACKAGES}
+    packages = {p: sum(e.get('Package', '').endswith('/' + p) for e in top) for p in PACKAGES}
     failures = sum(e.get('Action') == 'fail' for e in events)
     skips = sum(e.get('Action') == 'skip' and 'Test' in e for e in events)
     return {'passed': exit_code == 0 and not failures and not skips and not missing and all(packages.values()),
             'exitCode': exit_code, 'topPassed': len(top), 'subPassed': len(passed)-len(top),
-            'failures': failures, 'skips': skips, 'missingRequiredTests': missing, 'packages': packages}
+            'failures': failures, 'skips': skips, 'missingRequiredTests': missing, 'packages': packages,
+            'migrationTests': sorted(e['Test'] for e in top if e['Package'].endswith('/migrations'))}
 
 
 def summarize_frontend(output, exit_code):
@@ -142,21 +163,32 @@ def main():
     result['passed'] = result['passed'] and not malformed
     report['stages']['backend'] = result; save()
     print('backend: '+('passed' if result['passed'] else 'FAILED')+'; evidence: '+str(run), flush=True)
+    print('database migration tests passed: %d (%s)' % (len(result['migrationTests']), ', '.join(result['migrationTests'])), flush=True)
     if not result['passed']:
+        for line in failure_details(events): print(line, end='', flush=True)
         report['status'] = 'failed'; save(); return 1
     binary = str(run/'campus-server')
     runtime = ['node', 'frontend/e2e/m3-runtime.mjs', binary]
+    no_browser = os.environ.get('CAMPUS_E2E_NO_BROWSER', '') == '1'
+    report['notRun'] = []
     stages = [('vet', ['go', 'vet', '-mod=readonly', './...'], ROOT/'backend'),
               ('package', ['bash', 'scripts/build.sh', binary], ROOT),
               ('frontend', ['npm', 'test'], ROOT/'frontend'),
-              ('packaged-pages', [*runtime, 'pages'], ROOT),
-              ('three-module-http', [*runtime, 'integration'], ROOT),
-              ('assistant-http', [*runtime, 'assistant'], ROOT),
+              *[(stage, [*runtime, mode], ROOT) for stage, mode in RUNTIME_MODES.items()],
               ('dsh-plugin', ['bash', 'scripts/dsh-campus.sh', 'check'], ROOT)]
     for stage, args, cwd in stages:
+        if no_browser and stage in BROWSER_STAGES:
+            report['stages'][stage] = {'passed': None, 'status': 'not_run', 'reason': 'CAMPUS_E2E_NO_BROWSER=1: this executor has no browser'}
+            report['notRun'].append(stage)
+            print(stage + ': not run (no browser on this executor)', flush=True)
+            save()
+            continue
         if not command(stage, args, cwd):
             report['status'] = 'failed'; save(); return 1
-    report['status'] = 'passed'; report['notVerified'] = ['team_review', 'manual_acceptance', 'all_INT-04_scenarios', 'production_directory', 'remote_ci', 'deployment']
+    report['notVerified'] = ['team_review', 'manual_acceptance', 'all_INT-04_scenarios', 'production_directory', 'remote_ci', 'deployment']
+    report['status'] = 'passed' if not report['notRun'] else 'passed_with_not_run_stages'
+    print('summary: ' + json.dumps({'status': report['status'], 'stages': {k: ('passed' if v['passed'] else 'not_run' if v['passed'] is None else 'failed') for k, v in report['stages'].items()},
+                                    'notRun': report['notRun'], 'notVerified': report['notVerified']}), flush=True)
     save(); return 0
 
 
