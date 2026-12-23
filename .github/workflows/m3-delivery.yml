@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, codex/m3-review-fixes, integration/m1-m2-m3]
   push:
-    branches: [integration/m1-m2-m3]
+    branches: [main, integration/m1-m2-m3]
   workflow_dispatch:
 
 permissions:
