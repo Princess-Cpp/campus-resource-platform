@@ -1,0 +1,75 @@
+name: Fresh environment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-fresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MYSQL_DSN: root:fresh_root_password_2026@tcp(127.0.0.1:13306)/campus_fresh?parseTime=true&multiStatements=true
+      M1_CODE_SECRET: fresh-m1-code-secret-2026-12-25-0123456789
+      AUTH_DEV_PASSWORD: FreshDemoPassword2026
+      LISTEN_ADDR: 127.0.0.1:8080
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: fresh_root_password_2026
+          MYSQL_DATABASE: campus_fresh
+        ports:
+          - 13306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pfresh_root_password_2026"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '25.6.1'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build release from a clean checkout
+        run: bash scripts/build.sh "$RUNNER_TEMP/campus-server"
+      - name: Migrate the empty database and start the application
+        shell: bash
+        run: |
+          echo "clean checkout: $GITHUB_WORKSPACE"
+          echo "fresh database: campus_fresh (created empty by the MySQL service)"
+          "$RUNNER_TEMP/campus-server" migrate
+          bash scripts/dev-integrated.sh "$RUNNER_TEMP/campus-server" > "$RUNNER_TEMP/campus-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/campus-server.pid"
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health/ready >/dev/null 2>&1; then ok=1; break; fi
+            sleep 2
+          done
+          if [ "$ok" != "1" ]; then echo "server did not become ready"; tail -200 "$RUNNER_TEMP/campus-server.log"; exit 1; fi
+          echo "health: $(curl -fsS http://127.0.0.1:8080/health/ready)"
+          echo "login smoke:"
+          curl -fsS -X POST http://127.0.0.1:8080/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"schoolNumber\":\"20269999\",\"password\":\"$AUTH_DEV_PASSWORD\"}" | head -c 1000
+          echo
+          echo "fresh environment deployment completed"
+      - name: Show database and application evidence
+        if: always()
+        shell: bash
+        env:
+          MYSQL_PWD: fresh_root_password_2026
+        run: |
+          echo "---- database schema after migration ----"
+          container=$(docker ps --filter name=mysql --format '{{.Names}}' | head -1)
+          docker exec -e MYSQL_PWD="$MYSQL_PWD" "$container" mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema='campus_fresh'; SELECT version FROM campus_fresh.m1_schema_migrations ORDER BY version DESC LIMIT 1; SELECT COUNT(*) AS rooms FROM campus_fresh.d_catalog_rooms; SELECT COUNT(*) AS seats FROM campus_fresh.d_catalog_seats;" 2>&1 || true
+          echo "---- server log tail ----"
+          tail -100 "$RUNNER_TEMP/campus-server.log" 2>/dev/null || true

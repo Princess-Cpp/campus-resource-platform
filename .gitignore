@@ -5,4 +5,6 @@ backend/cmd/server/webdist/
 .env
 .env.*
 !.env.example
+!.env.deepseek.example
 backend/server
+backend/server.exe

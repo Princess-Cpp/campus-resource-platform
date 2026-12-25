@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { describeError } from "@/modules/common/api"
+import { newId } from "@/modules/common/id"
 import { formatRange } from "@/modules/common/time"
 import { createBooking, type AvailableSeat } from "@/modules/m1/api"
 
@@ -43,7 +44,7 @@ export function BookSeatDialog({ item, startAt, endAt, onBooked }: { item: Avail
       open={open}
       onOpenChange={(next) => {
         // 每次打开对话框生成新的幂等键；同一次确认中的重试复用该键。
-        if (next) setKey(crypto.randomUUID())
+        if (next) setKey(newId())
         setOpen(next)
       }}
     >

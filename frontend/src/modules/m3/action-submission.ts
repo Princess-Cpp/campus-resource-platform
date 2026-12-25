@@ -1,3 +1,4 @@
+import { newId } from "../common/id.ts"
 import type { ActionInput, ActionGateway, Order } from "./types.ts"
 
 type Pending = { key: string; input: ActionInput }
@@ -39,7 +40,7 @@ export class ActionSubmission {
  private id:string
  private store:ActionStore
  private key:()=>string
- constructor(api:Pick<ActionGateway,"act">,id:string,store:ActionStore,key:()=>string=()=>crypto.randomUUID()) {
+ constructor(api:Pick<ActionGateway,"act">,id:string,store:ActionStore,key:()=>string=()=>newId()) {
   this.api=api;this.id=id;this.store=store;this.key=key
   try{this.pending=store.load();this.uncertain=!!this.pending}catch{this.problem=new Error("无法读取未确认操作，请保留页面并联系维护人员核对")}
  }

@@ -6,6 +6,7 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
 import { ApiError, errorMessage } from "@/modules/common/api"
+import { newId } from "@/modules/common/id"
 import { formatDateTime, formatRange } from "@/modules/common/time"
 import { useRequest } from "@/modules/common/use-request"
 import { act, getApplication, retry, type Actor, type Application } from "../api"
@@ -39,7 +40,7 @@ export function ApplicationDetail({ id, actor, onClose, onChange }: { id: string
     try {
       let result: Application
       if (action === "RETRY") result = await retry(b.id, b.version)
-      else { const command = pending ?? { key: crypto.randomUUID(), action, expectedVersion: b.version, comment: comment.trim() }; setPending(command); result = await act(b.id, { action: command.action, expectedVersion: command.expectedVersion, comment: command.comment }, command.key) }
+      else { const command = pending ?? { key: newId(), action, expectedVersion: b.version, comment: comment.trim() }; setPending(command); result = await act(b.id, { action: command.action, expectedVersion: command.expectedVersion, comment: command.comment }, command.key) }
       setPending(undefined); setComment(""); detail.reload(); onChange(); toast.success(result.syncStatus === "IDLE" ? "操作已完成" : "操作已接收，正在确认场地状态")
     } catch (e) { setError(e); if (e instanceof ApiError && e.status >= 400 && e.status < 500) { setPending(undefined); detail.reload(); onChange() } }
     finally { setBusy(false) }

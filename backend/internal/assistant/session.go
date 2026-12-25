@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -200,7 +201,16 @@ func (a *agent) advance(ctx context.Context, key string, api Caller, s *state, t
 		var err error
 		in, err = a.parse(ctx, t.Message, s.Draft)
 		if err != nil {
-			s.View.Message = "DeepSeek 暂时无法理解这条消息，请稍后重试，或直接从对应业务页面办理。"
+			var upstream *upstreamError
+			if errors.As(err, &upstream) {
+				code := ""
+				if upstream.code != "" {
+					code = " " + upstream.code
+				}
+				s.View.Message = fmt.Sprintf("DeepSeek 请求失败（HTTP %d%s）。请检查 API Key、模型名和额度；服务端日志已记录状态与错误码。", upstream.status, code)
+			} else {
+				s.View.Message = "DeepSeek 暂时无法理解这条消息，请稍后重试，或直接从对应业务页面办理。"
+			}
 			return nil
 		}
 	}

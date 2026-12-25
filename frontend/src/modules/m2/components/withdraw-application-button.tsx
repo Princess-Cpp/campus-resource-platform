@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { describeError } from "@/modules/common/api"
+import { newId } from "@/modules/common/id"
 import { formatRange } from "@/modules/common/time"
 import { act, type Application } from "../api"
 
@@ -29,7 +30,7 @@ export function canWithdrawApplication(application: Application) {
 export function WithdrawApplicationButton({ application, onDone }: { application: Application; onDone: () => void }) {
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
-  const [key] = useState(() => crypto.randomUUID())
+  const [key] = useState(() => newId())
 
   const withdraw = async () => {
     setPending(true)
