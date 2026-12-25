@@ -1,4 +1,4 @@
-name: Fresh environment
+﻿name: Fresh environment
 
 on:
   workflow_dispatch:
@@ -73,3 +73,4 @@ jobs:
           docker exec -e MYSQL_PWD="$MYSQL_PWD" "$container" mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema='campus_fresh'; SELECT version FROM campus_fresh.m1_schema_migrations ORDER BY version DESC LIMIT 1; SELECT COUNT(*) AS rooms FROM campus_fresh.d_catalog_rooms; SELECT COUNT(*) AS seats FROM campus_fresh.d_catalog_seats;" 2>&1 || true
           echo "---- server log tail ----"
           tail -100 "$RUNNER_TEMP/campus-server.log" 2>/dev/null || true
+
