@@ -40,7 +40,7 @@ func TestCatalogPersistsLifecycleAndScopesReporting(t *testing.T) {
 	freshStore := catalog.Store{DB: h.db}
 	rooms, err := freshStore.ReportableRooms(ctx, "CS", nil)
 	if err != nil || len(rooms) != 1 || rooms[0].ID != "room-101" ||
-		rooms[0].Status != catalog.Disabled || rooms[0].Capacity != 30 || len(rooms[0].Seats) != 2 {
+		rooms[0].Status != catalog.Disabled || rooms[0].Capacity != 30 || len(rooms[0].Seats) != 30 {
 		t.Fatalf("reportable room or retained lifecycle differs: %+v %v", rooms, err)
 	}
 	rooms, err = freshStore.ReportableRooms(ctx, "CS", []string{"B楼"})

@@ -42,6 +42,174 @@
           "label": "A02",
           "outlet": false,
           "active": true
+        },
+        {
+          "id": "seat-101-03",
+          "label": "A03",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-04",
+          "label": "A04",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-05",
+          "label": "A05",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-06",
+          "label": "A06",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-07",
+          "label": "A07",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-08",
+          "label": "A08",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-09",
+          "label": "A09",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-10",
+          "label": "A10",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-11",
+          "label": "A11",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-12",
+          "label": "A12",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-13",
+          "label": "A13",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-14",
+          "label": "A14",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-15",
+          "label": "A15",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-16",
+          "label": "A16",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-17",
+          "label": "A17",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-18",
+          "label": "A18",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-19",
+          "label": "A19",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-20",
+          "label": "A20",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-21",
+          "label": "A21",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-22",
+          "label": "A22",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-23",
+          "label": "A23",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-24",
+          "label": "A24",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-25",
+          "label": "A25",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-26",
+          "label": "A26",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-27",
+          "label": "A27",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-28",
+          "label": "A28",
+          "outlet": true,
+          "active": true
+        },
+        {
+          "id": "seat-101-29",
+          "label": "A29",
+          "outlet": false,
+          "active": true
+        },
+        {
+          "id": "seat-101-30",
+          "label": "A30",
+          "outlet": false,
+          "active": true
         }
       ]
     }

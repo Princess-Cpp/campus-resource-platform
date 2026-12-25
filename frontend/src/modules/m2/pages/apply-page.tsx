@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
 import { Page } from "@/modules/common/page"
+import { newId } from "@/modules/common/id"
 import { ApiError } from "@/modules/common/api"
 import { useRequest } from "@/modules/common/use-request"
 import { campusToday, campusInstant, formatRange } from "@/modules/common/time"
@@ -37,7 +38,7 @@ export function ApplyPage() {
   const submit = async (e?: FormEvent) => {
     e?.preventDefault()
     if (!pending && (!selected || !result)) return
-    const request = pending ?? { key: crypto.randomUUID(), roomName: selected!.name, input: { roomId: selected!.id, startAt: result!.startAt, endAt: result!.endAt, purpose: purpose.trim(), attendees: Number(attendees), contactRef: contact } }
+    const request = pending ?? { key: newId(), roomName: selected!.name, input: { roomId: selected!.id, startAt: result!.startAt, endAt: result!.endAt, purpose: purpose.trim(), attendees: Number(attendees), contactRef: contact } }
     try { sessionStorage.setItem(pendingKey(), JSON.stringify(request)) } catch { setFormError(new Error("浏览器无法保存本次请求，请允许会话存储后再提交。")); return }
     setPending(request); setBusy(true); setFormError(undefined)
     try { await createApplication(request.input, request.key); sessionStorage.removeItem(pendingKey()); setPending(undefined); toast.success("申请已提交，等待院系审批"); navigate("/m2/applications") }

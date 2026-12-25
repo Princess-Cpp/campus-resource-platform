@@ -3,6 +3,7 @@ import { Page } from "@/modules/common/page"
 import { request } from "@/modules/common/api"
 import { useSession } from "@/modules/common/session"
 import { useRequest } from "@/modules/common/use-request"
+import { newId } from "@/modules/common/id"
 import { ErrorBox } from "./components/shared"
 import { createHTTPGateway } from "./transport"
 import { pendingStore } from "./pending-store"
@@ -20,7 +21,7 @@ export function LiveMaintenance({ page }: { page: MaintenancePage }) {
   const current = useRequest(() => gateway.session(), [auth.data?.actor.id])
   const submission = useMemo(() => {
     if (!auth.data) return undefined
-    try { return new ReportSubmission(gateway, () => crypto.randomUUID(), pendingStore(auth.data.actor.id, sessionStorage)) }
+    try { return new ReportSubmission(gateway, () => newId(), pendingStore(auth.data.actor.id, sessionStorage)) }
     catch { return undefined }
   }, [auth.data?.actor.id])
   if (current.error !== undefined) return <Page title="物业报修"><div className="px-4 lg:px-6"><ErrorBox error={current.error} /><p className="mt-3 text-sm text-muted-foreground">报修服务暂时无法加载，请稍后刷新重试。</p></div></Page>

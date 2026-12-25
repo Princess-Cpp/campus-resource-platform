@@ -1,3 +1,4 @@
+import { newId } from "../common/id.ts"
 import type { MaintenanceGateway, Order, OrderState, ReportInput, Room, SyncState } from "./types.ts"
 
 export const categories = [
@@ -59,7 +60,7 @@ export class ReportSubmission {
   private store?: PendingStore
   private uncertain = false
   readonly problem?: Error
-  constructor(gateway: MaintenanceGateway, key: () => string = () => crypto.randomUUID(), store?: PendingStore) {
+  constructor(gateway: MaintenanceGateway, key: () => string = () => newId(), store?: PendingStore) {
     this.gateway = gateway; this.key = key; this.store = store
     try { this.pending = store?.load(); this.uncertain = !!this.pending }
     catch { this.problem = new Error("无法读取未确认报修，请检查浏览器会话存储后刷新；当前不会发送新请求") }

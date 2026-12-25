@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -18,14 +20,14 @@ type deepSeek struct {
 	slots      chan struct{}
 }
 
-// upstreamError classifies a rejected model request by HTTP status and the
-// provider's error code, so an invalid key can be told from a rate limit.
+// upstreamError separates a failed provider call from an answer that could not
+// be parsed, so the session can show the HTTP status instead of guessing.
 type upstreamError struct {
 	status int
 	code   string
 }
 
-func (e *upstreamError) Error() string { return "model service returned " + e.code }
+func (e *upstreamError) Error() string { return fmt.Sprintf("deepseek status %d", e.status) }
 
 func newDeepSeek(key, model string) *deepSeek {
 	if model == "" {
@@ -65,18 +67,20 @@ func (d *deepSeek) extract(ctx context.Context, text, previous string, now time.
 	req.Header.Set("Authorization", "Bearer "+d.key)
 	res, err := d.http.Do(req)
 	if err != nil {
+		log.Printf("deepseek: request failed: %v", err)
 		return Intent{}, errUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		// Keep only the provider's status and error code, never its reply body.
-		var failure struct {
-			Error struct{ Code string } `json:"error"`
+		// Record why the provider refused the call. The key, the prompt and the
+		// upstream text are never written; only the status and error codes are.
+		var detail struct {
+			Error struct{ Code, Message, Type string }
 		}
-		if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&failure) == nil && failure.Error.Code != "" {
-			return Intent{}, &upstreamError{status: res.StatusCode, code: failure.Error.Code}
-		}
-		return Intent{}, errUnavailable
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 8<<10))
+		_ = json.Unmarshal(body, &detail)
+		log.Printf("deepseek: status=%d code=%q type=%q", res.StatusCode, detail.Error.Code, detail.Error.Type)
+		return Intent{}, &upstreamError{status: res.StatusCode, code: detail.Error.Code}
 	}
 	var reply struct {
 		Choices []struct {
@@ -84,7 +88,13 @@ func (d *deepSeek) extract(ctx context.Context, text, previous string, now time.
 			Finish  string `json:"finish_reason"`
 		}
 	}
-	if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&reply) != nil || len(reply.Choices) == 0 || reply.Choices[0].Finish != "stop" {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&reply); err != nil || len(reply.Choices) == 0 || reply.Choices[0].Finish != "stop" {
+		finish, size := "", 0
+		if len(reply.Choices) > 0 {
+			finish = reply.Choices[0].Finish
+			size = len(strings.TrimSpace(reply.Choices[0].Message.Content))
+		}
+		log.Printf("deepseek: unusable reply (choices=%d finish=%q contentBytes=%d)", len(reply.Choices), finish, size)
 		return Intent{}, errUnavailable
 	}
 	var in Intent
@@ -92,6 +102,7 @@ func (d *deepSeek) extract(ctx context.Context, text, previous string, now time.
 	dec := json.NewDecoder(strings.NewReader(content))
 	dec.DisallowUnknownFields()
 	if !strings.HasPrefix(content, "{") || dec.Decode(&in) != nil || dec.Decode(&struct{}{}) != io.EOF {
+		log.Printf("deepseek: output is not a valid intent (contentBytes=%d finish=%q)", len(content), reply.Choices[0].Finish)
 		return Intent{}, errUnavailable
 	}
 	if in.Target != "" && !strings.Contains(strings.ToLower(text), strings.ToLower(in.Target)) {
